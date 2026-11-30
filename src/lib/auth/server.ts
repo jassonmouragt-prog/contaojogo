@@ -28,6 +28,7 @@ function createAuth() {
         account: schema.account,
         verification: schema.verification,
         twoFactor: schema.twoFactor,
+        rateLimit: schema.rateLimit,
       },
     }),
     emailAndPassword: {
@@ -42,7 +43,22 @@ function createAuth() {
       updateAge: 60 * 60 * 24,
       cookieCache: { enabled: true, maxAge: 60 * 5 },
     },
-    rateLimit: { enabled: true, window: 60, max: 30, storage: "memory" },
+    // Limite guardado no banco: vale para todos os servidores do Vercel ao mesmo tempo.
+    rateLimit: {
+      enabled: true,
+      window: 60,
+      max: 30,
+      storage: "database",
+      // Regras mais duras só no site publicado (os testes locais fazem muitos logins seguidos).
+      customRules: process.env.VERCEL_ENV === "production" ? {
+        "/sign-in/email": { window: 60, max: 5 },
+        "/sign-up/email": { window: 3600, max: 5 },
+        "/two-factor/*": { window: 60, max: 5 },
+      } : undefined,
+    },
+    advanced: {
+      ipAddress: { ipAddressHeaders: ["x-real-ip", "x-forwarded-for"] },
+    },
     user: {
       additionalFields: {
         role: { type: "string", required: false, defaultValue: "USER", input: false },
