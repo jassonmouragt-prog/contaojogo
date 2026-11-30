@@ -4,7 +4,8 @@ import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getDb } from "@/db";
-import { competitionPhases, competitions, matchStats, matches } from "@/db/schema";
+import { competitionPhases, competitions, matchEvents, matchStats, matches, rosterEntries } from "@/db/schema";
+import { recomputeScore } from "@/domain/match/core";
 import { recordAudit } from "@/domain/audit/record";
 import { canTransition } from "@/domain/match/rules";
 import { type ActionResult, fail, requireOrg } from "@/domain/shared/action-helpers";
@@ -78,4 +79,56 @@ export async function confirmMatch(input: { matchId: string; reopen?: boolean })
   });
   revalidateMatch(p.data.matchId);
   return res;
+}
+
+const editEventSchema = z.object({
+  matchId: z.uuid(),
+  eventId: z.uuid(),
+  athleteId: z.uuid().nullable(),
+  minute: z.number().int().min(0).max(200),
+  ownGoal: z.boolean().optional(),
+  penalty: z.boolean().optional(),
+});
+
+/** Corrige um lance já lançado (jogador, minuto, contra/pênalti) sem precisar anular e relançar. */
+export async function editMatchEvent(input: z.input<typeof editEventSchema>): Promise<ActionResult> {
+  const actor = await authorizeAction("match.operate");
+  const org = requireOrg(actor);
+  const p = editEventSchema.safeParse(input);
+  if (!p.success) return fail("Dados inválidos.");
+  const d = p.data;
+  const res = await getDb().transaction(async (tx) => {
+    const [m] = await tx.select().from(matches).where(and(eq(matches.id, d.matchId), eq(matches.organizationId, org))).for("update");
+    if (!m) return fail("Jogo não encontrado.");
+    if (m.status === "CONFIRMED") return fail("Súmula já confirmada: reabra o jogo para corrigir.");
+    const [e] = await tx.select().from(matchEvents).where(and(eq(matchEvents.id, d.eventId), eq(matchEvents.matchId, m.id)));
+    if (!e) return fail("Lance não encontrado.");
+    if (d.athleteId) {
+      const [r] = await tx.select({ id: rosterEntries.id }).from(rosterEntries).where(and(eq(rosterEntries.competitionId, m.competitionId), eq(rosterEntries.athleteId, d.athleteId)));
+      if (!r) return fail("Jogador fora do elenco desta competição.");
+    }
+    const detail = { ...e.detail, ...(e.type === "GOAL" ? { ownGoal: d.ownGoal ?? e.detail.ownGoal, penalty: d.penalty ?? e.detail.penalty } : {}) };
+    await tx.update(matchEvents).set({ athleteId: d.athleteId, minute: d.minute, detail }).where(eq(matchEvents.id, e.id));
+    if (e.type === "GOAL") await recomputeScore(tx, m);
+    await tx.update(matches).set({ version: m.version + 1 }).where(eq(matches.id, m.id));
+    await recordAudit(tx, { organizationId: org, actorUserId: actor.id, action: "match.event_edited", entityType: "match", entityId: m.id, before: { athleteId: e.athleteId, minute: e.minute, detail: e.detail }, after: d });
+    return { ok: true, message: "Lance corrigido." } as ActionResult;
+  });
+  revalidatePath(`/admin/jogos/${d.matchId}`);
+  revalidatePath(`/jogos/${d.matchId}`);
+  return res;
+}
+
+/** Liga/desliga o campinho ao vivo do jogo (sem olheiro, desligue). */
+export async function setPitchEnabled(input: { matchId: string; enabled: boolean }): Promise<ActionResult> {
+  const actor = await authorizeAction("match.operate");
+  const org = requireOrg(actor);
+  const p = z.object({ matchId: z.uuid(), enabled: z.boolean() }).safeParse(input);
+  if (!p.success) return fail("Dados inválidos.");
+  const [row] = await getDb().update(matches).set({ pitchEnabled: p.data.enabled }).where(and(eq(matches.id, p.data.matchId), eq(matches.organizationId, org))).returning({ id: matches.id });
+  if (!row) return fail("Jogo não encontrado.");
+  await recordAudit(getDb(), { organizationId: org, actorUserId: actor.id, action: p.data.enabled ? "match.pitch_on" : "match.pitch_off", entityType: "match", entityId: row.id });
+  revalidatePath(`/admin/jogos/${p.data.matchId}`);
+  revalidatePath(`/jogos/${p.data.matchId}`);
+  return { ok: true, message: p.data.enabled ? "Campinho ligado no site." : "Campinho desligado no site." };
 }

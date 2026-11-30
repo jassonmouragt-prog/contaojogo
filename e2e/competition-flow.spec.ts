@@ -103,6 +103,21 @@ test.describe("cadastro de competição e agenda", () => {
     }).toPass({ timeout: 30_000 });
     await expect(page.getByLabel("Fase").locator("option", { hasText: /^Final$/ })).toHaveCount(1);
 
+    // Editar jogo já agendado (rodada e arbitragem) e excluir um jogo
+    const finalRow = page.locator("li", { hasText: `${third} x ${away}` }).first();
+    await finalRow.getByRole("button", { name: "Editar" }).click();
+    await finalRow.getByLabel("Rodada").fill("3");
+    await finalRow.getByLabel("Arbitragem (como aparece no site)").fill("Árbitro Corrigido");
+    await finalRow.getByRole("button", { name: "Salvar jogo" }).click();
+    await expect(page.getByText("Jogo atualizado.").first()).toBeVisible();
+    await expect(async () => {
+      await page.reload();
+      await expect(page.locator("li", { hasText: `${third} x ${away}` }).first()).toContainText("3ª rodada", { timeout: 3000 });
+    }).toPass({ timeout: 30_000 });
+    await page.locator("li", { hasText: `${third} x ${away}` }).first().getByRole("button", { name: "Excluir" }).click();
+    await page.getByRole("button", { name: "Confirmar exclusão" }).click();
+    await expect(page.locator("li", { hasText: `${third} x ${away}` })).toHaveCount(0, { timeout: 20_000 });
+
     const draft = await page.request.get("/campeonatos");
     expect(await draft.text()).not.toContain(compName);
 
@@ -160,6 +175,24 @@ test.describe("cadastro de competição e agenda", () => {
     // Atualização automática (polling 5s sem Ably / instantânea com Ably)
     await expect(pub.getByText("1 - 0")).toBeVisible({ timeout: 20_000 });
     await expect(pub.getByText("Pedro Lima 18'")).toBeVisible();
+
+    // Corrigir o minuto do gol na súmula
+    const goalRow = page.locator("li", { hasText: "Gol • Pedro Lima" }).first();
+    await goalRow.getByRole("button", { name: "Editar" }).click();
+    await goalRow.getByLabel("Minuto").fill("19");
+    await goalRow.getByRole("button", { name: "Salvar correção" }).click();
+    await expect(page.getByText("Lance corrigido.").first()).toBeVisible();
+    await expect(pub.getByText("Pedro Lima 19'")).toBeVisible({ timeout: 20_000 });
+
+    // Campinho pode ser desligado (jogo sem olheiro)
+    await page.getByRole("switch", { name: "Campinho ao vivo no site" }).click();
+    await expect(page.getByText("Campinho desligado no site.").first()).toBeVisible();
+    await pub.reload();
+    await expect(pub.getByLabel("Campinho ao vivo")).toHaveCount(0);
+    await page.getByRole("switch", { name: "Campinho ao vivo no site" }).click();
+    await expect(page.getByText("Campinho ligado no site.").first()).toBeVisible();
+    await pub.reload();
+    await expect(pub.getByLabel("Campinho ao vivo")).toBeVisible();
 
     // Campinho: olheiro marca um ataque perigoso e o site recebe o lance
     const matchId = matchUrl.split("/jogos/")[1];

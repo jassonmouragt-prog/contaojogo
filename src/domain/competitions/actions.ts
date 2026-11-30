@@ -381,3 +381,92 @@ export async function togglePublished(_p: ActionResult, fd: FormData): Promise<A
   if (res?.id) revalidateCompetition(res.id);
   return res;
 }
+
+const editMatchSchema = z.object({
+  matchId: z.uuid(),
+  homeTeamId: z.uuid().optional(),
+  awayTeamId: z.uuid().optional(),
+  scheduledAt: z.string().min(1, "Informe data e hora."),
+  venueId: z.uuid().optional(),
+  phaseId: z.string().max(60).optional(),
+  groupId: z.uuid().optional(),
+  round: z.coerce.number().int().min(1).max(99).optional(),
+  refereeName: z.string().trim().max(300).optional(),
+});
+
+/**
+ * Corrige os dados de um jogo (data, local, fase, rodada, arbitragem). Times só
+ * mudam antes de a bola rolar. Placar e lances se corrigem na súmula.
+ */
+export async function updateMatch(_p: ActionResult, fd: FormData): Promise<ActionResult> {
+  const actor = await authorizeAction("competition.manage");
+  const org = requireOrg(actor);
+  const raw = formObject(fd);
+  const parsed = editMatchSchema.safeParse(raw);
+  if (!parsed.success) return fail(firstIssue(parsed.error));
+  const d = parsed.data;
+  const scheduledAt = fromLocalInput(d.scheduledAt);
+  if (!scheduledAt) return fail("Data e hora inválidas.");
+  const res = await getDb().transaction(async (tx) => {
+    const [m] = await tx.select().from(matches).where(and(eq(matches.id, d.matchId), eq(matches.organizationId, org))).for("update");
+    if (!m) return fail("Jogo não encontrado.");
+    const comp = await loadCompetition(tx, m.competitionId, org);
+    if (!comp) return fail("Competição não encontrada.");
+    let homeTeamId = m.homeTeamId, awayTeamId = m.awayTeamId;
+    if ((d.homeTeamId && d.homeTeamId !== m.homeTeamId) || (d.awayTeamId && d.awayTeamId !== m.awayTeamId)) {
+      if (m.status !== "SCHEDULED" && m.status !== "POSTPONED") return fail("Os times só podem ser trocados antes de o jogo começar.");
+      homeTeamId = d.homeTeamId ?? m.homeTeamId; awayTeamId = d.awayTeamId ?? m.awayTeamId;
+      if (homeTeamId === awayTeamId) return fail("Mandante e visitante precisam ser diferentes.");
+      const enrolled = await tx.select({ t: competitionTeams.teamId }).from(competitionTeams).where(and(eq(competitionTeams.competitionId, comp.id), inArray(competitionTeams.teamId, [homeTeamId, awayTeamId])));
+      if (enrolled.length !== 2) return fail("As duas equipes precisam estar inscritas na competição.");
+    }
+    if (d.venueId) {
+      const [v] = await tx.select({ id: venues.id }).from(venues).where(and(eq(venues.id, d.venueId), eq(venues.organizationId, org)));
+      if (!v) return fail("Local inválido.");
+    }
+    let phaseId: string | null = null;
+    if (d.phaseId?.startsWith("new:")) {
+      const name = d.phaseId.slice(4);
+      const existing = await tx.select({ id: competitionPhases.id, name: competitionPhases.name }).from(competitionPhases).where(eq(competitionPhases.competitionId, comp.id));
+      const found = existing.find((p) => p.name.toLowerCase() === name.toLowerCase());
+      if (found) phaseId = found.id;
+      else {
+        const [{ next }] = await tx.select({ next: sql<number>`coalesce(max(${competitionPhases.sortOrder}),0)+1` }).from(competitionPhases).where(eq(competitionPhases.competitionId, comp.id));
+        const [ph] = await tx.insert(competitionPhases).values({ competitionId: comp.id, name, type: "KNOCKOUT", sortOrder: next }).returning({ id: competitionPhases.id });
+        phaseId = ph.id;
+      }
+    } else if (d.phaseId) {
+      const [ph] = await tx.select({ id: competitionPhases.id }).from(competitionPhases).where(and(eq(competitionPhases.id, d.phaseId), eq(competitionPhases.competitionId, comp.id)));
+      if (!ph) return fail("Fase inválida.");
+      phaseId = ph.id;
+    }
+    const after = { homeTeamId, awayTeamId, scheduledAt, venueId: d.venueId ?? null, phaseId, groupId: d.groupId ?? null, round: d.round ?? null, refereeName: d.refereeName || null };
+    await tx.update(matches).set({ ...after, version: m.version + 1 }).where(eq(matches.id, m.id));
+    await recordAudit(tx, { organizationId: org, actorUserId: actor.id, action: "match.edited", entityType: "match", entityId: m.id,
+      before: { homeTeamId: m.homeTeamId, awayTeamId: m.awayTeamId, scheduledAt: m.scheduledAt, venueId: m.venueId, phaseId: m.phaseId, round: m.round, refereeName: m.refereeName }, after });
+    return { ok: true, message: "Jogo atualizado.", id: comp.id } as ActionResult;
+  });
+  if (res?.ok && res.id) revalidateCompetition(res.id);
+  revalidatePath("/admin/jogos");
+  revalidatePath(`/jogos/${d.matchId}`);
+  return res;
+}
+
+/** Exclui um jogo que ainda não começou (sem lances). */
+export async function deleteMatch(_p: ActionResult, fd: FormData): Promise<ActionResult> {
+  const actor = await authorizeAction("competition.manage");
+  const org = requireOrg(actor);
+  const id = z.uuid().safeParse(fd.get("matchId"));
+  if (!id.success) return fail("Jogo inválido.");
+  const res = await getDb().transaction(async (tx) => {
+    const [m] = await tx.select().from(matches).where(and(eq(matches.id, id.data), eq(matches.organizationId, org))).for("update");
+    if (!m) return fail("Jogo não encontrado.");
+    if (!["SCHEDULED", "POSTPONED", "CANCELLED"].includes(m.status)) return fail("Jogo que já começou não pode ser excluído — corrija pela súmula.");
+    await tx.delete(matches).where(eq(matches.id, m.id));
+    await recordAudit(tx, { organizationId: org, actorUserId: actor.id, action: "match.deleted", entityType: "match", entityId: m.id, before: { homeTeamId: m.homeTeamId, awayTeamId: m.awayTeamId, scheduledAt: m.scheduledAt } });
+    return { ok: true, message: "Jogo excluído.", id: m.competitionId } as ActionResult;
+  });
+  if (res?.ok && res.id) revalidateCompetition(res.id);
+  revalidatePath("/admin/jogos");
+  return res;
+}

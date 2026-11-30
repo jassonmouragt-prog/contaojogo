@@ -79,6 +79,29 @@ async function CompetitionsSidebar() {
   );
 }
 
+/** Celular/tablet: a lista lateral some, então as competições viram uma faixa rolável acima dos jogos. */
+async function CompetitionsStrip() {
+  await requestNow();
+  const rows = await listCompetitions({ publicOnly: true });
+  if (rows.length === 0) return null;
+  return (
+    <nav aria-label="Competições" className="lg:hidden">
+      <p className="mb-2 text-xs font-bold uppercase tracking-wide text-muted-foreground">Competições</p>
+      <ul className="-mx-3 flex snap-x gap-2 overflow-x-auto px-3 pb-1 [scrollbar-width:none]">
+        {rows.map((c) => (
+          <li key={c.id} className="snap-start">
+            <Link href={`/campeonatos/${c.slug}`} className="flex h-14 w-56 items-center gap-2.5 rounded-xl border bg-card px-3 hover:border-brand-green/60">
+              <TeamCrest name={c.name} src={c.logoUrl} size={32} />
+              <span className="min-w-0"><span className="block truncate text-sm font-bold">{c.name}</span><span className="block text-[11px] text-muted-foreground">{c.season}</span></span>
+            </Link>
+          </li>
+        ))}
+        <li className="snap-start"><Link href="/campeonatos" className="grid h-14 w-28 place-items-center rounded-xl border border-dashed text-xs font-bold text-brand-green">Ver todas →</Link></li>
+      </ul>
+    </nav>
+  );
+}
+
 async function RightRail() {
   const now = await requestNow();
   const [news, polls, comps] = await Promise.all([publishedNews(new Date(now), 3), listPolls(), listCompetitions({ publicOnly: true })]);
@@ -145,6 +168,8 @@ export default function HomePage() {
   return (
     <div className="mx-auto max-w-7xl space-y-5 px-3 py-4 sm:px-4 sm:py-6">
       <Suspense fallback={box("h-[240px] sm:h-[330px] lg:h-[380px] rounded-2xl")}><Hero /></Suspense>
+
+      <Suspense fallback={null}><CompetitionsStrip /></Suspense>
 
       <div className="grid gap-5 lg:grid-cols-[230px_minmax(0,1fr)] xl:grid-cols-[230px_minmax(0,1fr)_300px]">
         <aside className="hidden lg:block">

@@ -112,11 +112,22 @@ const newsSchema = z.object({
 export async function createNews(_p: ActionResult, fd: FormData): Promise<ActionResult> {
   const actor = await authorizeAction("content.manage");
   const org = requireOrg(actor);
-  const parsed = newsSchema.safeParse(formObject(fd));
+  const raw = formObject(fd);
+  const parsed = newsSchema.safeParse({ ...raw, coverUrl: raw.coverUrl || undefined });
   if (!parsed.success) return fail(firstIssue(parsed.error));
   const d = parsed.data;
+  const editId = z.uuid().safeParse(raw.id);
   try {
     await getDb().transaction(async (tx) => {
+      if (editId.success) {
+        const [row] = await tx.update(newsPosts).set({
+          title: d.title, summary: d.summary ?? null, body: d.body, ...(d.coverUrl ? { coverUrl: d.coverUrl } : {}),
+          competitionId: d.competitionId ?? null, published: d.published === "true", ...(d.publishAt ? { publishAt: d.publishAt } : {}), expiresAt: d.expiresAt,
+        }).where(and(eq(newsPosts.id, editId.data), eq(newsPosts.organizationId, org))).returning({ id: newsPosts.id });
+        if (!row) throw new Error("Notícia não encontrada.");
+        await recordAudit(tx, { organizationId: org, actorUserId: actor.id, action: "news.edited", entityType: "news", entityId: row.id, after: { title: d.title } });
+        return;
+      }
       const [row] = await tx.insert(newsPosts).values({
         organizationId: org, title: d.title, slug: slugify(d.title), summary: d.summary ?? null, body: d.body, coverUrl: d.coverUrl ?? null,
         competitionId: d.competitionId ?? null, published: d.published === "true", publishAt: d.publishAt ?? new Date(), expiresAt: d.expiresAt, authorId: actor.id,

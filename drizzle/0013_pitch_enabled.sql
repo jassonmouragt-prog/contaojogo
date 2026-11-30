@@ -1,0 +1,1 @@
+ALTER TABLE "matches" ADD COLUMN "pitch_enabled" boolean DEFAULT true NOT NULL;

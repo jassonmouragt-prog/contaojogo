@@ -33,7 +33,7 @@ function clockColumns(c: ClockState) {
   };
 }
 
-async function recomputeScore(tx: Tx, m: typeof matches.$inferSelect) {
+export async function recomputeScore(tx: Tx, m: typeof matches.$inferSelect) {
   const evs = await tx
     .select({ type: matchEvents.type, teamId: matchEvents.teamId, voidedAt: matchEvents.voidedAt, detail: matchEvents.detail })
     .from(matchEvents)

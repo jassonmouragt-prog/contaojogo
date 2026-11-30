@@ -140,14 +140,18 @@ export async function createVenue(_p: ActionResult, fd: FormData): Promise<Actio
   const org = requireOrg(actor);
   const parsed = venueSchema.safeParse(formObject(fd));
   if (!parsed.success) return fail(firstIssue(parsed.error));
+  const editId = z.uuid().safeParse(fd.get("id"));
   try {
     const [row] = await getDb().transaction(async (tx) => {
-      const r = await tx.insert(venues).values({ organizationId: org, name: parsed.data.name, city: parsed.data.city ?? null }).returning({ id: venues.id });
-      await recordAudit(tx, { organizationId: org, actorUserId: actor.id, action: "venue.created", entityType: "venue", entityId: r[0].id, after: parsed.data });
+      const r = editId.success
+        ? await tx.update(venues).set({ name: parsed.data.name, city: parsed.data.city ?? null }).where(and(eq(venues.id, editId.data), eq(venues.organizationId, org))).returning({ id: venues.id })
+        : await tx.insert(venues).values({ organizationId: org, name: parsed.data.name, city: parsed.data.city ?? null }).returning({ id: venues.id });
+      if (!r[0]) throw new Error("Local não encontrado.");
+      await recordAudit(tx, { organizationId: org, actorUserId: actor.id, action: editId.success ? "venue.edited" : "venue.created", entityType: "venue", entityId: r[0].id, after: parsed.data });
       return r;
     });
     revalidatePath("/admin/locais");
-    return { ok: true, message: "Local cadastrado.", id: row.id };
+    return { ok: true, message: editId.success ? "Local salvo." : "Local cadastrado.", id: row.id };
   } catch (e) {
     if (isUniqueViolation(e)) return fail("Já existe um local com esse nome.");
     throw e;

@@ -117,14 +117,26 @@ export function AthleteActiveToggle({ athlete }: { athlete: { id: string; active
   );
 }
 
-export function VenueForm() {
+export function VenueEdit({ v }: { v: { id: string; name: string; city: string | null } }) {
+  const [open, setOpen] = useState(false);
   return (
-    <ActionForm action={createVenue} resetOnSuccess className="flex flex-wrap items-end gap-2">
+    <li className="flex flex-wrap items-center gap-2 py-2">
+      <span className="min-w-0 flex-1"><span className="font-semibold">{v.name}</span>{v.city && <span className="text-muted-foreground"> • {v.city}</span>}</span>
+      <button type="button" onClick={() => setOpen((o) => !o)} className="rounded-md border px-2 py-1 text-[11px] font-semibold hover:bg-muted">{open ? "Fechar" : "Editar"}</button>
+      {open && <div className="basis-full"><VenueForm initial={v} onDone={() => setOpen(false)} /></div>}
+    </li>
+  );
+}
+
+export function VenueForm({ initial, onDone }: { initial?: { id: string; name: string; city: string | null }; onDone?: () => void } = {}) {
+  return (
+    <ActionForm action={createVenue} resetOnSuccess={!initial} onSuccess={onDone} className="flex flex-wrap items-end gap-2">
       {(pending) => (
         <>
-          <TextInput label="Nome do local" name="name" required placeholder="Arena Souzão" className="min-w-48 flex-1" />
-          <TextInput label="Cidade" name="city" className="min-w-36" />
-          <SubmitButton pending={pending}>Cadastrar</SubmitButton>
+          {initial && <input type="hidden" name="id" value={initial.id} />}
+          <TextInput label="Nome do local" name="name" required placeholder="Arena Souzão" className="min-w-48 flex-1" defaultValue={initial?.name} />
+          <TextInput label="Cidade" name="city" className="min-w-36" defaultValue={initial?.city ?? ""} />
+          <SubmitButton pending={pending}>{initial ? "Salvar" : "Cadastrar"}</SubmitButton>
         </>
       )}
     </ActionForm>

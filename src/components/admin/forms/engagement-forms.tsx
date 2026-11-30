@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+
 import { ActionForm } from "@/components/admin/action-form";
 import { ImageUpload } from "@/components/admin/image-upload";
 import { SelectInput, SubmitButton, TextInput } from "@/components/admin/fields";
@@ -56,26 +58,40 @@ export function SponsorRowActions({ id, active }: { id: string; active: boolean 
   );
 }
 
-export function NewsForm({ competitions }: { competitions: Opt[] }) {
+export type NewsInitial = { id: string; title: string; summary: string | null; body: string; coverUrl: string | null; competitionId: string | null; published: boolean; publishAt: string; expiresAt: string };
+
+export function NewsForm({ competitions, initial, onDone }: { competitions: Opt[]; initial?: NewsInitial; onDone?: () => void }) {
+  const bodyId = `news-body-${initial?.id ?? "new"}`;
   return (
-    <ActionForm action={createNews} resetOnSuccess className="grid gap-3 sm:grid-cols-2">
+    <ActionForm action={createNews} resetOnSuccess={!initial} onSuccess={onDone} className="grid gap-3 sm:grid-cols-2">
       {(pending) => (
         <>
-          <TextInput label="Título" name="title" required className="sm:col-span-2" />
-          <TextInput label="Resumo" name="summary" maxLength={280} className="sm:col-span-2" />
+          {initial && <input type="hidden" name="id" value={initial.id} />}
+          <TextInput label="Título" name="title" required className="sm:col-span-2" defaultValue={initial?.title} />
+          <TextInput label="Resumo" name="summary" maxLength={280} className="sm:col-span-2" defaultValue={initial?.summary ?? ""} />
           <div className="space-y-1 sm:col-span-2">
-            <label htmlFor="news-body" className="text-xs font-semibold text-muted-foreground">Texto</label>
-            <textarea id="news-body" name="body" required minLength={10} rows={6} className="w-full rounded-lg border bg-background p-3 text-sm" />
+            <label htmlFor={bodyId} className="text-xs font-semibold text-muted-foreground">Texto</label>
+            <textarea id={bodyId} name="body" required minLength={10} rows={6} defaultValue={initial?.body} className="w-full rounded-lg border bg-background p-3 text-sm" />
           </div>
-          <ImageUpload label="Imagem de capa" name="coverUrl" purpose="COVER" aspect="aspect-video" />
-          <SelectInput label="Competição" name="competitionId" options={competitions} placeholder="Geral" />
-          <TextInput label="Publicar em" name="publishAt" type="datetime-local" hint="Vazio = agora" />
-          <TextInput label="Expira em" name="expiresAt" type="datetime-local" />
-          <SelectInput label="Situação" name="published" options={[{ value: "true", label: "Publicar" }, { value: "false", label: "Rascunho" }]} defaultValue="true" />
+          <ImageUpload label="Imagem de capa" name="coverUrl" purpose="COVER" aspect="aspect-video" initialUrl={initial?.coverUrl ?? undefined} />
+          <SelectInput label="Competição" name="competitionId" options={competitions} placeholder="Geral" defaultValue={initial?.competitionId ?? ""} />
+          <TextInput label="Publicar em" name="publishAt" type="datetime-local" hint="Vazio = agora" defaultValue={initial?.publishAt} />
+          <TextInput label="Expira em" name="expiresAt" type="datetime-local" defaultValue={initial?.expiresAt} />
+          <SelectInput label="Situação" name="published" options={[{ value: "true", label: "Publicar" }, { value: "false", label: "Rascunho" }]} defaultValue={initial ? String(initial.published) : "true"} />
           <div className="flex items-end"><SubmitButton pending={pending}>Salvar notícia</SubmitButton></div>
         </>
       )}
     </ActionForm>
+  );
+}
+
+export function NewsEdit({ competitions, initial }: { competitions: Opt[]; initial: NewsInitial }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" onClick={() => setOpen((v) => !v)} className={small}>{open ? "Fechar" : "Editar"}</button>
+      {open && <div className="basis-full rounded-xl border bg-muted/30 p-4"><NewsForm competitions={competitions} initial={initial} onDone={() => setOpen(false)} /></div>}
+    </>
   );
 }
 

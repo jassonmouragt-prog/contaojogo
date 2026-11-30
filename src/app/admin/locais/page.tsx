@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { Panel } from "@/components/admin/fields";
 import { CreatePanel } from "@/components/admin/create-panel";
-import { VenueForm } from "@/components/admin/forms/team-forms";
+import { VenueEdit, VenueForm } from "@/components/admin/forms/team-forms";
 import { PageHeader } from "@/components/admin/page-header";
 import { listVenues } from "@/domain/competitions/queries";
 import { requirePermission } from "@/lib/auth/session";
@@ -15,7 +15,7 @@ async function List() {
   return (
     <ul className="divide-y text-sm">
       {rows.map((v) => (
-        <li key={v.id} className="py-2"><span className="font-semibold">{v.name}</span>{v.city && <span className="text-muted-foreground"> • {v.city}</span>}</li>
+        <VenueEdit key={v.id} v={{ id: v.id, name: v.name, city: v.city }} />
       ))}
     </ul>
   );

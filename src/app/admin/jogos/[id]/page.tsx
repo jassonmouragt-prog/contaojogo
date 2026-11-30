@@ -45,10 +45,11 @@ async function Console({ params }: { params: Promise<{ id: string }> }) {
         intervalMinutes={m.intervalMinutes}
         timeoutsPerHalf={m.timeoutsPerHalf}
         knockout={m.phaseType === "KNOCKOUT"}
+        pitchEnabled={m.pitchEnabled}
         home={{ id: m.homeId, name: m.homeName, score: m.homeScore }}
         away={{ id: m.awayId, name: m.awayName, score: m.awayScore }}
         roster={roster}
-        events={events.map((e) => ({ id: e.id, clientEventId: e.clientEventId, type: e.type, teamId: e.teamId, minute: e.minute, athleteName: e.athleteNick ?? e.athleteName, voided: e.voidedAt !== null, ownGoal: e.detail.ownGoal, penalty: e.detail.penalty, period: e.detail.period ?? null }))}
+        events={events.map((e) => ({ id: e.id, clientEventId: e.clientEventId, type: e.type, teamId: e.teamId, minute: e.minute, athleteName: e.athleteNick ?? e.athleteName, voided: e.voidedAt !== null, ownGoal: e.detail.ownGoal, penalty: e.detail.penalty, period: e.detail.period ?? null, athleteId: e.athleteId }))}
         stats={{ home: statOf(m.homeId), away: statOf(m.awayId) }}
         canConfirm={can(actor.role, "match.confirm")}
       />

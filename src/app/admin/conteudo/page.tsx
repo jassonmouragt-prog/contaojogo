@@ -1,12 +1,12 @@
 import { Suspense } from "react";
 import { Panel } from "@/components/admin/fields";
 import { CreatePanel } from "@/components/admin/create-panel";
-import { DocumentForm, NewsForm, NewsToggle } from "@/components/admin/forms/engagement-forms";
+import { DocumentForm, NewsEdit, NewsForm, NewsToggle } from "@/components/admin/forms/engagement-forms";
 import { PageHeader } from "@/components/admin/page-header";
 import { listCompetitions } from "@/domain/competitions/queries";
 import { listDocuments, listNewsAdmin } from "@/domain/engagement/queries";
 import { requirePermission } from "@/lib/auth/session";
-import { formatDateTime } from "@/lib/datetime";
+import { formatDateTime, toLocalInput } from "@/lib/datetime";
 
 export const metadata = { title: "Conteúdo" };
 
@@ -23,9 +23,10 @@ async function Content() {
       <Panel title="Notícias">
         {news.length === 0 ? <p className="text-sm text-muted-foreground">Nenhuma notícia.</p> : (
           <ul className="divide-y text-sm">{news.map((n) => (
-            <li key={n.id} className="flex items-center justify-between gap-2 py-2">
-              <span><span className="font-semibold">{n.title}</span><span className="block text-xs text-muted-foreground">{n.published ? "Publicada" : "Rascunho"} • {formatDateTime(n.publishAt)}{n.expiresAt ? ` → ${formatDateTime(n.expiresAt)}` : ""}</span></span>
+            <li key={n.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+              <span className="min-w-0 flex-1"><span className="font-semibold">{n.title}</span><span className="block text-xs text-muted-foreground">{n.published ? "Publicada" : "Rascunho"} • {formatDateTime(n.publishAt)}{n.expiresAt ? ` → ${formatDateTime(n.expiresAt)}` : ""}</span></span>
               <NewsToggle id={n.id} published={n.published} />
+              <NewsEdit competitions={opts} initial={{ id: n.id, title: n.title, summary: n.summary, body: n.body, coverUrl: n.coverUrl, competitionId: n.competitionId, published: n.published, publishAt: toLocalInput(n.publishAt), expiresAt: n.expiresAt ? toLocalInput(n.expiresAt) : "" }} />
             </li>
           ))}</ul>
         )}

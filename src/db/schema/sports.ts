@@ -223,6 +223,8 @@ export const matches = pgTable(
     homePens: smallint("home_pens"),
     /** Narração ao vivo (Cloudflare Realtime): sessão do narrador enquanto estiver no ar. */
     narrationSessionId: text("narration_session_id"),
+    /** Campinho ao vivo ligado (desligue quando não houver olheiro no jogo). */
+    pitchEnabled: boolean("pitch_enabled").notNull().default(true),
     narrationStartedAt: timestamp("narration_started_at", { withTimezone: true }),
     awayPens: smallint("away_pens"),
     refereeName: text("referee_name"),

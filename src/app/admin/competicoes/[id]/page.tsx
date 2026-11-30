@@ -4,14 +4,14 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Panel } from "@/components/admin/fields";
 import { CompetitionRulesForm, PublishToggle } from "@/components/admin/forms/competition-form";
-import { EnrollForm, GroupForm, MatchForm, MatchStatusActions, PhaseForm } from "@/components/admin/forms/competition-forms";
+import { EnrollForm, GroupForm, MatchEditControls, MatchForm, MatchStatusActions, PhaseForm } from "@/components/admin/forms/competition-forms";
 import { EmptyState, PageHeader } from "@/components/admin/page-header";
 import { TeamCrest } from "@/components/brand/team-crest";
 import { getCompetitionBy, getCompetitionStructure, listCompetitionMatches, listTeams, listVenues } from "@/domain/competitions/queries";
 import { MATCH_STATUS_LABEL, MODALITY_LABEL, PHASE_TYPE_LABEL } from "@/domain/labels";
 import { requirePermission } from "@/lib/auth/session";
 import { getScorersBy } from "@/domain/standings/queries";
-import { formatDateTime } from "@/lib/datetime";
+import { formatDateTime, toLocalInput } from "@/lib/datetime";
 import { cn } from "@/lib/utils";
 
 const TABS = [
@@ -148,8 +148,11 @@ async function Detail({ params, searchParams }: { params: Promise<{ id: string }
                     <span className="flex items-center gap-2">
                       <span className="text-xs text-muted-foreground">{MATCH_STATUS_LABEL[g.status]}</span>
                       <MatchStatusActions matchId={g.id} status={g.status} />
+
                       <Link href={`/admin/jogos/${g.id}`} className="rounded-lg bg-brand-amber px-3 py-1.5 text-xs font-bold text-black">{g.status === "SCHEDULED" || g.status === "LIVE" ? "Operar" : "Súmula"}</Link>
                     </span>
+                    <MatchEditControls teams={structure.enrolled.map((t) => ({ value: t.teamId, label: t.name }))} venues={venues.map((v) => ({ value: v.id, label: v.name }))} phases={phaseOpts} groups={groupOpts}
+                        m={{ id: g.id, status: g.status, homeId: g.homeId, awayId: g.awayId, scheduledAt: toLocalInput(g.scheduledAt), venueId: g.venueId, phaseId: g.phaseId, groupId: g.groupId, round: g.round, refereeName: g.refereeName }} />
                   </li>
                 ))}
               </ul>

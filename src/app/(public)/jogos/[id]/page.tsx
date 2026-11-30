@@ -92,7 +92,7 @@ async function MatchPage({ params }: { params: Promise<{ id: string }> }) {
         </dl>
       </div>
       {live && realtimeConfigured() && <NarrationPlayer matchId={m.id} initialOn={Boolean(m.narrationSessionId)} />}
-      {(live || plays.length > 0) && (
+      {m.pitchEnabled && (live || plays.length > 0) && (
         <LivePitch matchId={m.id} futsal={futsal} live={live}
           home={{ id: m.homeId, name: m.homeName }} away={{ id: m.awayId, name: m.awayName }}
           score={[m.homeScore, m.awayScore]}

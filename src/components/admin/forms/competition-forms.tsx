@@ -1,8 +1,9 @@
 "use client";
 
+import { useState } from "react";
 import { ActionForm } from "@/components/admin/action-form";
 import { SelectInput, SubmitButton, TextInput } from "@/components/admin/fields";
-import { createGroup, createMatch, createPhase, enrollTeam, setMatchScheduleStatus } from "@/domain/competitions/actions";
+import { createGroup, createMatch, createPhase, deleteMatch, enrollTeam, setMatchScheduleStatus, updateMatch } from "@/domain/competitions/actions";
 import { PHASE_TYPE_LABEL } from "@/domain/labels";
 
 type Opt = { value: string; label: string };
@@ -92,6 +93,52 @@ export function MatchForm({ competitionId, teams, venues, phases, groups, futsal
         </>
       )}
     </ActionForm>
+  );
+}
+
+export type MatchEditValues = { id: string; status: string; homeId: string; awayId: string; scheduledAt: string; venueId: string | null; phaseId: string | null; groupId: string | null; round: number | null; refereeName: string | null };
+
+/** Editar e excluir jogo (na lista de jogos da competição). */
+export function MatchEditControls({ m, teams, venues, phases, groups }: { m: MatchEditValues; teams: Opt[]; venues: Opt[]; phases: Opt[]; groups: Opt[] }) {
+  const [open, setOpen] = useState(false);
+  const [confirm, setConfirm] = useState(false);
+  const notStarted = m.status === "SCHEDULED" || m.status === "POSTPONED" || m.status === "CANCELLED";
+  return (
+    <>
+      <button type="button" onClick={() => setOpen((v) => !v)} className="rounded-md border px-2 py-1 text-[11px] font-semibold hover:bg-muted">{open ? "Fechar" : "Editar"}</button>
+      {notStarted && (confirm ? (
+        <ActionForm action={deleteMatch} compact>
+          {(pending) => (
+            <span className="flex gap-1">
+              <input type="hidden" name="matchId" value={m.id} />
+              <button disabled={pending} className="rounded-md bg-destructive px-2 py-1 text-[11px] font-bold text-white disabled:opacity-50">Confirmar exclusão</button>
+              <button type="button" onClick={() => setConfirm(false)} className="rounded-md border px-2 py-1 text-[11px]">Não</button>
+            </span>
+          )}
+        </ActionForm>
+      ) : <button type="button" onClick={() => setConfirm(true)} className="rounded-md border border-destructive/50 px-2 py-1 text-[11px] font-semibold text-destructive">Excluir</button>)}
+      {open && (
+        <div className="basis-full rounded-xl border bg-muted/30 p-4">
+          <ActionForm action={updateMatch} onSuccess={() => setOpen(false)} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {(pending) => (
+              <>
+                <input type="hidden" name="matchId" value={m.id} />
+                <SelectInput label="Mandante" name="homeTeamId" options={teams} defaultValue={m.homeId} disabled={!notStarted} />
+                <SelectInput label="Visitante" name="awayTeamId" options={teams} defaultValue={m.awayId} disabled={!notStarted} />
+                <TextInput label="Data e hora (Brasília)" name="scheduledAt" type="datetime-local" required defaultValue={m.scheduledAt} />
+                <SelectInput label="Local" name="venueId" options={venues} placeholder="A definir" defaultValue={m.venueId ?? ""} />
+                <SelectInput label="Fase" name="phaseId" options={phaseChoices(phases)} placeholder="Fase normal / rodada" defaultValue={m.phaseId ?? ""} />
+                {groups.length > 0 && <SelectInput label="Grupo" name="groupId" options={groups} placeholder="—" defaultValue={m.groupId ?? ""} />}
+                <TextInput label="Rodada" name="round" type="number" min={1} max={99} defaultValue={m.round ?? ""} />
+                <TextInput label="Arbitragem (como aparece no site)" name="refereeName" className="sm:col-span-2" defaultValue={m.refereeName ?? ""} placeholder="Fulano (árbitro) · Ciclano e Beltrano (auxiliares)" />
+                <div className="flex items-end"><SubmitButton pending={pending}>Salvar jogo</SubmitButton></div>
+              </>
+            )}
+          </ActionForm>
+          {!notStarted && <p className="mt-2 text-xs text-muted-foreground">Jogo já iniciado: os times não mudam. Placar e lances se corrigem na súmula (botão Súmula).</p>}
+        </div>
+      )}
+    </>
   );
 }
 

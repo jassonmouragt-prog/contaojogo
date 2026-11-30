@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { ShootoutBoard } from "@/components/match/shootout-board";
 import { QuickPlayer } from "@/components/operator/quick-player";
 import { StatusPill } from "@/components/brand/status-pill";
-import { confirmMatch, finishMatch } from "@/domain/match/actions";
+import { confirmMatch, editMatchEvent, finishMatch, setPitchEnabled } from "@/domain/match/actions";
 import { FREE_KICK_FROM_FOUL, accumulatedFouls, computeScore, shootoutState, timeoutsUsed } from "@/domain/match/rules";
 import { newOpId } from "@/lib/offline/outbox";
 import { useOutbox } from "@/lib/offline/use-outbox";
@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils";
 type Team = { id: string; name: string };
 type Player = { athleteId: string; name: string; nickname: string | null; teamId: string; shirtNumber: number | null };
 type EvType = "GOAL" | "YELLOW" | "RED" | "SUB" | "FOUL" | "TIMEOUT" | "PENALTY_MISS" | "SHOOTOUT_GOAL" | "SHOOTOUT_MISS";
-type Ev = { id: string; clientEventId: string; type: EvType; teamId: string; minute: number; athleteName: string | null; voided: boolean; ownGoal?: boolean; penalty?: boolean; pending?: boolean; period?: string | null };
+type Ev = { id: string; clientEventId: string; type: EvType; teamId: string; minute: number; athleteName: string | null; athleteId?: string | null; voided: boolean; ownGoal?: boolean; penalty?: boolean; pending?: boolean; period?: string | null };
 type Stats = { shots: number; shotsOnTarget: number; corners: number; offsides: number };
 
 export type ConsoleProps = {
@@ -30,6 +30,7 @@ export type ConsoleProps = {
   intervalMinutes: number;
   timeoutsPerHalf: number;
   knockout: boolean;
+  pitchEnabled: boolean;
   home: Team & { score: number };
   away: Team & { score: number };
   roster: Player[];
@@ -61,6 +62,8 @@ export function MatchConsole(props: ConsoleProps) {
   const [sheet, setSheet] = useState<EvType | null>(null);
   const futsal = props.modality === "FUTSAL";
   const [kicker, setKicker] = useState<Record<string, string>>({});
+  const [editing, setEditing] = useState<string | null>(null);
+  const [pitchOn, setPitchOn] = useState(props.pitchEnabled);
 
   // ===== Estado otimista: servidor + fila local ainda não sincronizada =====
   let clockState = props.clock;
@@ -175,6 +178,14 @@ export function MatchConsole(props: ConsoleProps) {
         </div>
       )}
 
+      {status !== "CONFIRMED" && status !== "FINISHED" && (
+        <label className="flex items-center justify-between gap-3 rounded-xl border bg-card px-4 py-3 text-sm">
+          <span><span className="font-bold">Campinho ao vivo no site</span><span className="block text-xs text-muted-foreground">Desligue se não houver olheiro neste jogo.</span></span>
+          <input type="checkbox" role="switch" aria-label="Campinho ao vivo no site" className="size-6 accent-[#1ee37b]" checked={pitchOn} disabled={pending}
+            onChange={(ev) => { const on = ev.target.checked; setPitchOn(on); run(() => setPitchEnabled({ matchId: props.matchId, enabled: on })); }} />
+        </label>
+      )}
+
       {status !== "CONFIRMED" && (
         <QuickPlayer matchId={props.matchId} home={props.home} away={props.away}
           counts={{ [props.home.id]: props.roster.filter((r) => r.teamId === props.home.id).length, [props.away.id]: props.roster.filter((r) => r.teamId === props.away.id).length }} />
@@ -255,11 +266,42 @@ export function MatchConsole(props: ConsoleProps) {
         {events.length === 0 ? <p className="px-4 py-4 text-sm text-muted-foreground">Nenhum evento.</p> : (
           <ul className="divide-y text-sm">
             {events.map((e) => (
-              <li key={e.id} className={cn("flex items-center gap-3 px-4 py-2", e.voided && "line-through opacity-40")}>
+              <li key={e.id} className={cn("flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2", e.voided && "line-through opacity-40")}>
                 <span className="tabular w-10 font-mono font-bold">{e.type.startsWith("SHOOTOUT") ? "PÊN" : `${e.minute}'`}</span>
-                <span className="flex-1">{EVENT_LABEL[e.type]}{e.ownGoal ? " (contra)" : ""}{e.penalty ? " (pênalti)" : ""}{e.athleteName ? ` • ${e.athleteName}` : ""}</span>
+                <span className="min-w-0 flex-1">{EVENT_LABEL[e.type]}{e.ownGoal ? " (contra)" : ""}{e.penalty ? " (pênalti)" : ""}{e.athleteName ? ` • ${e.athleteName}` : ""}</span>
                 <span className="text-xs text-muted-foreground">{teamName(e.teamId)}</span>
                 {e.pending && <span className="rounded bg-brand-amber/20 px-1.5 text-[10px] font-bold text-brand-amber">PENDENTE</span>}
+                {!e.voided && !e.pending && status !== "CONFIRMED" && (
+                  <span className="flex gap-1">
+                    <button type="button" onClick={() => setEditing(editing === e.id ? null : e.id)} className="rounded border px-2 py-0.5 text-[11px] font-semibold">{editing === e.id ? "Fechar" : "Editar"}</button>
+                    <button type="button" onClick={() => void outbox.push({ kind: "void", clientOpId: newOpId(), at: stamp(), targetClientOpId: e.clientEventId })} className="rounded border border-destructive/50 px-2 py-0.5 text-[11px] font-semibold text-destructive">Anular</button>
+                  </span>
+                )}
+                {editing === e.id && (
+                  <form className="grid basis-full grid-cols-[1fr_5rem] gap-2 rounded-lg border bg-background p-2" onSubmit={(ev) => {
+                    ev.preventDefault();
+                    const fd = new FormData(ev.currentTarget);
+                    run(() => editMatchEvent({ matchId: props.matchId, eventId: e.id, athleteId: (fd.get("athleteId") as string) || null, minute: Number(fd.get("minute")), ownGoal: fd.get("ownGoal") === "on", penalty: fd.get("penalty") === "on" }));
+                    setEditing(null);
+                  }}>
+                    <label className="text-[11px] font-semibold text-muted-foreground">Jogador
+                      <select name="athleteId" defaultValue={e.athleteId ?? ""} className="mt-1 h-10 w-full rounded border bg-card px-2 text-sm">
+                        <option value="">Não identificado</option>
+                        {props.roster.filter((r) => r.teamId === e.teamId).map((r) => <option key={r.athleteId} value={r.athleteId}>{r.shirtNumber != null ? `${r.shirtNumber} • ` : ""}{r.nickname ?? r.name}</option>)}
+                      </select>
+                    </label>
+                    <label className="text-[11px] font-semibold text-muted-foreground">Minuto
+                      <input name="minute" type="number" min={0} max={200} defaultValue={e.minute} className="mt-1 h-10 w-full rounded border bg-card px-2 text-sm" />
+                    </label>
+                    {e.type === "GOAL" && (
+                      <div className="col-span-2 flex gap-4 text-xs">
+                        <label className="flex items-center gap-1"><input type="checkbox" name="ownGoal" defaultChecked={e.ownGoal} /> Gol contra</label>
+                        <label className="flex items-center gap-1"><input type="checkbox" name="penalty" defaultChecked={e.penalty} /> De pênalti</label>
+                      </div>
+                    )}
+                    <button disabled={pending} className="col-span-2 h-10 rounded bg-brand-green text-sm font-bold text-primary-foreground disabled:opacity-50">Salvar correção</button>
+                  </form>
+                )}
               </li>
             ))}
           </ul>

@@ -27,6 +27,7 @@ async function Panel({ params }: { params: Promise<{ id: string }> }) {
         <span>Olheiro • {m.homeName} x {m.awayName}</span>
         <Link href={`/admin/jogos/${id}`} className="font-semibold hover:text-foreground">Painel do operador →</Link>
       </div>
+      {!m.pitchEnabled && <p className="mx-auto mb-3 max-w-xl rounded-xl border border-brand-amber/50 bg-brand-amber/10 px-4 py-2 text-sm font-semibold text-brand-amber">O campinho está desligado para este jogo — o site não mostra. Ligue no painel do operador.</p>}
       <ScoutPanel matchId={m.id} futsal={m.modality === "FUTSAL"} live={m.status === "LIVE"} finished={m.status === "FINISHED" || m.status === "CONFIRMED" || m.period === "FINISHED"} home={{ id: m.homeId, name: m.homeName }} away={{ id: m.awayId, name: m.awayName }}
         clock={clockStateOf(m)} periodMinutes={m.periodMinutes} roster={roster.map((r) => ({ athleteId: r.athleteId, teamId: r.teamId, name: r.name, nickname: r.nickname }))} />
     </>
