@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { check, index, jsonb, pgEnum, pgTable, smallint, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { boolean, check, index, jsonb, pgEnum, pgTable, smallint, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { user } from "./auth";
 import { athletes, matches, teams } from "./sports";
 
@@ -100,4 +100,18 @@ export const matchPlays = pgTable(
     index("match_plays_match_idx").on(t.matchId, t.createdAt),
     check("match_plays_xy_ck", sql`${t.x} between 0 and 1000 and ${t.y} between 0 and 600`),
   ],
+);
+
+/** Comentários do público em cada jogo (precisa estar logado). */
+export const matchComments = pgTable(
+  "match_comments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    matchId: uuid("match_id").notNull().references(() => matches.id, { onDelete: "cascade" }),
+    userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+    body: text("body").notNull(),
+    hidden: boolean("hidden").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("match_comments_match_idx").on(t.matchId, t.createdAt), check("match_comments_len_ck", sql`char_length(${t.body}) between 1 and 500`)],
 );

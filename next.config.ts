@@ -11,6 +11,7 @@ const csp = [
   "media-src 'self' blob: mediastream:",
   "connect-src 'self' https://*.ably.io wss://*.ably.io https://*.ably-realtime.com wss://*.ably-realtime.com https://*.ably.net",
   "frame-ancestors 'none'",
+  "frame-src https://www.youtube-nocookie.com https://www.youtube.com",
   "base-uri 'self'",
   "form-action 'self'",
   "object-src 'none'",

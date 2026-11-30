@@ -89,6 +89,7 @@ export function MatchForm({ competitionId, teams, venues, phases, groups, futsal
               <TextInput label="Auxiliar 2" name="assistant2" placeholder="Nome do 2º auxiliar" />
             </>
           )}
+          <TextInput label="Transmissão ao vivo (link do YouTube, opcional)" name="youtubeUrl" type="url" placeholder="https://youtube.com/live/…" className="sm:col-span-2" />
           <div className="flex items-end"><SubmitButton pending={pending}>Agendar jogo</SubmitButton></div>
         </>
       )}
@@ -96,7 +97,7 @@ export function MatchForm({ competitionId, teams, venues, phases, groups, futsal
   );
 }
 
-export type MatchEditValues = { id: string; status: string; homeId: string; awayId: string; scheduledAt: string; venueId: string | null; phaseId: string | null; groupId: string | null; round: number | null; refereeName: string | null };
+export type MatchEditValues = { id: string; status: string; homeId: string; awayId: string; scheduledAt: string; venueId: string | null; phaseId: string | null; groupId: string | null; round: number | null; refereeName: string | null; youtubeUrl: string | null };
 
 /** Editar e excluir jogo (na lista de jogos da competição). */
 export function MatchEditControls({ m, teams, venues, phases, groups }: { m: MatchEditValues; teams: Opt[]; venues: Opt[]; phases: Opt[]; groups: Opt[] }) {
@@ -131,6 +132,7 @@ export function MatchEditControls({ m, teams, venues, phases, groups }: { m: Mat
                 {groups.length > 0 && <SelectInput label="Grupo" name="groupId" options={groups} placeholder="—" defaultValue={m.groupId ?? ""} />}
                 <TextInput label="Rodada" name="round" type="number" min={1} max={99} defaultValue={m.round ?? ""} />
                 <TextInput label="Arbitragem (como aparece no site)" name="refereeName" className="sm:col-span-2" defaultValue={m.refereeName ?? ""} placeholder="Fulano (árbitro) · Ciclano e Beltrano (auxiliares)" />
+                <TextInput label="Transmissão ao vivo (link do YouTube)" name="youtubeUrl" type="url" className="sm:col-span-2" defaultValue={m.youtubeUrl ?? ""} placeholder="https://youtube.com/live/…" />
                 <div className="flex items-end"><SubmitButton pending={pending}>Salvar jogo</SubmitButton></div>
               </>
             )}

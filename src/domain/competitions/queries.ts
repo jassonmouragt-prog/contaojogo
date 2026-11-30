@@ -40,6 +40,7 @@ export const matchSelect = {
   homePens: matches.homePens,
   narrationSessionId: matches.narrationSessionId,
   pitchEnabled: matches.pitchEnabled,
+  youtubeUrl: matches.youtubeUrl,
   venueId: matches.venueId,
   phaseId: matches.phaseId,
   groupId: matches.groupId,

@@ -194,7 +194,7 @@ test.describe("futsal, pênaltis e planos", () => {
     await v.getByLabel("Senha").fill("senhaforte123");
     await v.getByRole("button", { name: "Criar conta e assinar" }).click();
     await v.waitForURL(/\/planos\/obrigado/);
-    await expect(v.getByText("Cadastro recebido!")).toBeVisible();
+    await expect(v.getByRole("heading", { name: "Cadastro recebido!" })).toBeVisible();
 
     await page.goto("/admin/assinaturas");
     const row = page.locator("li", { hasText: `Liga Teste ${tag}` });

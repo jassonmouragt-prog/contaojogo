@@ -132,3 +132,19 @@ export async function setPitchEnabled(input: { matchId: string; enabled: boolean
   revalidatePath(`/jogos/${p.data.matchId}`);
   return { ok: true, message: p.data.enabled ? "Campinho ligado no site." : "Campinho desligado no site." };
 }
+
+/** Operador cola/remove o link da transmissão do YouTube na hora do jogo. */
+export async function setMatchYoutube(input: { matchId: string; url: string }): Promise<ActionResult> {
+  const actor = await authorizeAction("match.operate");
+  const org = requireOrg(actor);
+  const p = z.object({ matchId: z.uuid(), url: z.string().trim().max(300) }).safeParse(input);
+  if (!p.success) return fail("Dados inválidos.");
+  const { youtubeId } = await import("@/lib/youtube");
+  if (p.data.url && !youtubeId(p.data.url)) return fail("Link do YouTube inválido. Cole o link do vídeo ou da live.");
+  const [row] = await getDb().update(matches).set({ youtubeUrl: p.data.url || null }).where(and(eq(matches.id, p.data.matchId), eq(matches.organizationId, org))).returning({ id: matches.id });
+  if (!row) return fail("Jogo não encontrado.");
+  await recordAudit(getDb(), { organizationId: org, actorUserId: actor.id, action: "match.youtube_set", entityType: "match", entityId: row.id, after: { url: p.data.url || null } });
+  revalidatePath(`/admin/jogos/${p.data.matchId}`);
+  revalidatePath(`/jogos/${p.data.matchId}`);
+  return { ok: true, message: p.data.url ? "Transmissão do YouTube ligada no site." : "Transmissão removida." };
+}

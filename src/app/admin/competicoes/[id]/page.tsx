@@ -152,7 +152,7 @@ async function Detail({ params, searchParams }: { params: Promise<{ id: string }
                       <Link href={`/admin/jogos/${g.id}`} className="rounded-lg bg-brand-amber px-3 py-1.5 text-xs font-bold text-black">{g.status === "SCHEDULED" || g.status === "LIVE" ? "Operar" : "Súmula"}</Link>
                     </span>
                     <MatchEditControls teams={structure.enrolled.map((t) => ({ value: t.teamId, label: t.name }))} venues={venues.map((v) => ({ value: v.id, label: v.name }))} phases={phaseOpts} groups={groupOpts}
-                        m={{ id: g.id, status: g.status, homeId: g.homeId, awayId: g.awayId, scheduledAt: toLocalInput(g.scheduledAt), venueId: g.venueId, phaseId: g.phaseId, groupId: g.groupId, round: g.round, refereeName: g.refereeName }} />
+                        m={{ id: g.id, status: g.status, homeId: g.homeId, awayId: g.awayId, scheduledAt: toLocalInput(g.scheduledAt), venueId: g.venueId, phaseId: g.phaseId, groupId: g.groupId, round: g.round, refereeName: g.refereeName, youtubeUrl: g.youtubeUrl }} />
                   </li>
                 ))}
               </ul>

@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { ShootoutBoard } from "@/components/match/shootout-board";
 import { QuickPlayer } from "@/components/operator/quick-player";
 import { StatusPill } from "@/components/brand/status-pill";
-import { confirmMatch, editMatchEvent, finishMatch, setPitchEnabled } from "@/domain/match/actions";
+import { confirmMatch, editMatchEvent, finishMatch, setMatchYoutube, setPitchEnabled } from "@/domain/match/actions";
 import { FREE_KICK_FROM_FOUL, accumulatedFouls, computeScore, shootoutState, timeoutsUsed } from "@/domain/match/rules";
 import { newOpId } from "@/lib/offline/outbox";
 import { useOutbox } from "@/lib/offline/use-outbox";
@@ -31,6 +31,7 @@ export type ConsoleProps = {
   timeoutsPerHalf: number;
   knockout: boolean;
   pitchEnabled: boolean;
+  youtubeUrl: string | null;
   home: Team & { score: number };
   away: Team & { score: number };
   roster: Player[];
@@ -184,6 +185,20 @@ export function MatchConsole(props: ConsoleProps) {
           <input type="checkbox" role="switch" aria-label="Campinho ao vivo no site" className="size-6 accent-[#1ee37b]" checked={pitchOn} disabled={pending}
             onChange={(ev) => { const on = ev.target.checked; setPitchOn(on); run(() => setPitchEnabled({ matchId: props.matchId, enabled: on })); }} />
         </label>
+      )}
+
+      {status !== "CONFIRMED" && status !== "FINISHED" && (
+        <form className="space-y-2 rounded-xl border bg-card px-4 py-3" onSubmit={(ev) => {
+          ev.preventDefault();
+          const url = String(new FormData(ev.currentTarget).get("youtubeUrl") ?? "");
+          run(() => setMatchYoutube({ matchId: props.matchId, url }));
+        }}>
+          <label className="block text-sm font-bold">Transmissão ao vivo (YouTube)
+            <span className="block text-xs font-normal text-muted-foreground">Cole o link da live: o torcedor escolhe entre campinho e vídeo. Vazio = sem transmissão.</span>
+            <input name="youtubeUrl" type="url" defaultValue={props.youtubeUrl ?? ""} placeholder="https://youtube.com/live/…" className="mt-2 h-11 w-full rounded-lg border bg-background px-3 text-base font-normal" />
+          </label>
+          <button disabled={pending} className="h-10 w-full rounded-lg border text-sm font-bold disabled:opacity-50">Salvar link da transmissão</button>
+        </form>
       )}
 
       {status !== "CONFIRMED" && (

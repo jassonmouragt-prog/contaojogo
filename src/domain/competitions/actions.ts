@@ -34,6 +34,7 @@ import { authorizeAction } from "@/lib/auth/session";
 import { publishMatchUpdate } from "@/lib/realtime";
 import { formatDateTime, fromLocalInput } from "@/lib/datetime";
 import { slugify } from "@/lib/slug";
+import { youtubeId } from "@/lib/youtube";
 
 type Tx = Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0];
 
@@ -234,6 +235,7 @@ const matchSchema = z.object({
   assistant1: z.string().max(60).optional(),
   assistant2: z.string().max(60).optional(),
   timekeeper: z.string().max(60).optional(),
+  youtubeUrl: z.string().trim().max(300).optional(),
 });
 
 /** Futsal: "Fulano (1º árbitro) · Ciclano (2º árbitro) · Beltrano (anotador) · Sicrano (cronometrista)". */
@@ -259,6 +261,7 @@ export async function createMatch(_p: ActionResult, fd: FormData): Promise<Actio
   if (d.homeTeamId === d.awayTeamId) return fail("Mandante e visitante precisam ser diferentes.");
   const scheduledAt = fromLocalInput(d.scheduledAt);
   if (!scheduledAt) return fail("Data e hora inválidas.");
+  if (d.youtubeUrl && !youtubeId(d.youtubeUrl)) return fail("Link do YouTube inválido. Cole o link do vídeo ou da live.");
 
   const res = await getDb().transaction(async (tx) => {
     // Serializa criação de jogos da organização para a checagem de conflito ser confiável.
@@ -331,6 +334,7 @@ export async function createMatch(_p: ActionResult, fd: FormData): Promise<Actio
         awayTeamId: d.awayTeamId,
         venueId: d.venueId ?? null,
         scheduledAt,
+        youtubeUrl: d.youtubeUrl || null,
         refereeName: comp.modality === "FUTSAL" ? futsalRefereeLine(d.referee, d.assistant1, d.assistant2, d.timekeeper) : refereeLine(d.referee, d.assistant1, d.assistant2),
       })
       .returning({ id: matches.id });
@@ -392,6 +396,7 @@ const editMatchSchema = z.object({
   groupId: z.uuid().optional(),
   round: z.coerce.number().int().min(1).max(99).optional(),
   refereeName: z.string().trim().max(300).optional(),
+  youtubeUrl: z.string().trim().max(300).optional(),
 });
 
 /**
@@ -407,6 +412,7 @@ export async function updateMatch(_p: ActionResult, fd: FormData): Promise<Actio
   const d = parsed.data;
   const scheduledAt = fromLocalInput(d.scheduledAt);
   if (!scheduledAt) return fail("Data e hora inválidas.");
+  if (d.youtubeUrl && !youtubeId(d.youtubeUrl)) return fail("Link do YouTube inválido. Cole o link do vídeo ou da live.");
   const res = await getDb().transaction(async (tx) => {
     const [m] = await tx.select().from(matches).where(and(eq(matches.id, d.matchId), eq(matches.organizationId, org))).for("update");
     if (!m) return fail("Jogo não encontrado.");
@@ -440,7 +446,7 @@ export async function updateMatch(_p: ActionResult, fd: FormData): Promise<Actio
       if (!ph) return fail("Fase inválida.");
       phaseId = ph.id;
     }
-    const after = { homeTeamId, awayTeamId, scheduledAt, venueId: d.venueId ?? null, phaseId, groupId: d.groupId ?? null, round: d.round ?? null, refereeName: d.refereeName || null };
+    const after = { homeTeamId, awayTeamId, scheduledAt, venueId: d.venueId ?? null, phaseId, groupId: d.groupId ?? null, round: d.round ?? null, refereeName: d.refereeName || null, youtubeUrl: d.youtubeUrl || null };
     await tx.update(matches).set({ ...after, version: m.version + 1 }).where(eq(matches.id, m.id));
     await recordAudit(tx, { organizationId: org, actorUserId: actor.id, action: "match.edited", entityType: "match", entityId: m.id,
       before: { homeTeamId: m.homeTeamId, awayTeamId: m.awayTeamId, scheduledAt: m.scheduledAt, venueId: m.venueId, phaseId: m.phaseId, round: m.round, refereeName: m.refereeName }, after });

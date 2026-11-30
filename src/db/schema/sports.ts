@@ -225,6 +225,8 @@ export const matches = pgTable(
     narrationSessionId: text("narration_session_id"),
     /** Campinho ao vivo ligado (desligue quando não houver olheiro no jogo). */
     pitchEnabled: boolean("pitch_enabled").notNull().default(true),
+    /** Transmissão ao vivo no YouTube (link do vídeo/live), quando houver. */
+    youtubeUrl: text("youtube_url"),
     narrationStartedAt: timestamp("narration_started_at", { withTimezone: true }),
     awayPens: smallint("away_pens"),
     refereeName: text("referee_name"),

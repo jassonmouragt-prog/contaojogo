@@ -184,6 +184,34 @@ test.describe("cadastro de competição e agenda", () => {
     await expect(page.getByText("Lance corrigido.").first()).toBeVisible();
     await expect(pub.getByText("Pedro Lima 19'")).toBeVisible({ timeout: 20_000 });
 
+    // Transmissão do YouTube: torcedor escolhe campinho OU vídeo (nunca os dois)
+    await page.getByLabel(/Transmissão ao vivo \(YouTube\)/).fill("https://youtube.com/live/dQw4w9WgXcQ?feature=share");
+    await page.getByRole("button", { name: "Salvar link da transmissão" }).click();
+    await expect(page.getByText("Transmissão do YouTube ligada no site.").first()).toBeVisible();
+    await pub.reload();
+    await expect(pub.getByLabel("Campinho ao vivo")).toBeVisible();
+    await expect(pub.locator("iframe")).toHaveCount(0);
+    await pub.getByRole("tab", { name: /Transmissão ao vivo/ }).click();
+    await expect(pub.locator('iframe[src*="youtube-nocookie.com/embed/dQw4w9WgXcQ"]')).toBeVisible();
+    await expect(pub.getByLabel("Campinho ao vivo")).toHaveCount(0);
+    await pub.getByRole("tab", { name: /Campinho ao vivo/ }).click();
+    await expect(pub.locator("iframe")).toHaveCount(0);
+
+    // Comentários do jogo
+    await pub.getByRole("tab", { name: /Comentários/ }).click();
+    await pub.getByPlaceholder("Comente o jogo…").fill(`Que golaço ${tag}!`);
+    await pub.getByRole("button", { name: "Comentar" }).click();
+    await expect(pub.getByText(`Que golaço ${tag}!`)).toBeVisible();
+    const anon = await (await page.context().browser()!.newContext()).newPage();
+    await anon.goto(`/jogos/${matchUrl.split("/jogos/")[1]}`);
+    await anon.getByRole("tab", { name: /Comentários/ }).click();
+    await expect(anon.getByText(`Que golaço ${tag}!`)).toBeVisible();
+    await expect(anon.getByRole("link", { name: "Entre" })).toBeVisible();
+    await anon.close();
+    await pub.locator("li", { hasText: `Que golaço ${tag}!` }).getByRole("button", { name: "Remover" }).click();
+    await expect(pub.getByText(`Que golaço ${tag}!`)).toHaveCount(0);
+    await pub.getByRole("tab", { name: "Resumo" }).click();
+
     // Campinho pode ser desligado (jogo sem olheiro)
     await page.getByRole("switch", { name: "Campinho ao vivo no site" }).click();
     await expect(page.getByText("Campinho desligado no site.").first()).toBeVisible();

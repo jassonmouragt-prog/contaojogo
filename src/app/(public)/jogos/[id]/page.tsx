@@ -5,6 +5,12 @@ import { Suspense } from "react";
 import { LiveMinute } from "@/components/live/live-minute";
 import { ShootoutBoard } from "@/components/match/shootout-board";
 import { LivePitch } from "@/components/match/live-pitch";
+import { MatchComments } from "@/components/match/match-comments";
+import { MatchMedia } from "@/components/match/match-media";
+import { MatchTabs } from "@/components/match/match-tabs";
+import { getCurrentUser } from "@/lib/auth/session";
+import { can } from "@/lib/auth/permissions";
+import { youtubeId } from "@/lib/youtube";
 import { NarrationPlayer } from "@/components/match/narration-player";
 import { realtimeConfigured } from "@/lib/realtime/cloudflare";
 import { listMatchPlays } from "@/domain/match/queries";
@@ -29,7 +35,7 @@ async function MatchPage({ params }: { params: Promise<{ id: string }> }) {
   if (!m) notFound();
   const comp = await getCompetitionBy({ id: m.competitionId, publicOnly: true });
   if (!comp) notFound();
-  const [events, stats, plays] = await Promise.all([listMatchEvents(m.id), listMatchStats(m.id), listMatchPlays(m.id)]);
+  const [events, stats, plays, viewer] = await Promise.all([listMatchEvents(m.id), listMatchStats(m.id), listMatchPlays(m.id), getCurrentUser()]);
   const valid = events.filter((e) => !e.voidedAt);
   const futsal = m.modality === "FUTSAL";
   const flow = valid.map((e) => ({ type: e.type, teamId: e.teamId, voided: false, period: e.detail.period ?? null }));
@@ -92,7 +98,7 @@ async function MatchPage({ params }: { params: Promise<{ id: string }> }) {
         </dl>
       </div>
       {live && realtimeConfigured() && <NarrationPlayer matchId={m.id} initialOn={Boolean(m.narrationSessionId)} />}
-      {m.pitchEnabled && (live || plays.length > 0) && (
+      <MatchMedia title={`${m.homeName} x ${m.awayName}`} videoId={youtubeId(m.youtubeUrl)} pitch={m.pitchEnabled && (live || plays.length > 0) ? (
         <LivePitch matchId={m.id} futsal={futsal} live={live}
           home={{ id: m.homeId, name: m.homeName }} away={{ id: m.awayId, name: m.awayName }}
           score={[m.homeScore, m.awayScore]}
@@ -100,7 +106,7 @@ async function MatchPage({ params }: { params: Promise<{ id: string }> }) {
           finished={m.status === "FINISHED" || m.status === "CONFIRMED"}
           shootout={m.period === "FINISHED" && (hasShootout || (m.phaseType === "KNOCKOUT" && m.homeScore === m.awayScore))}
           events={valid.filter((e) => e.type === "GOAL" || e.type === "YELLOW" || e.type === "RED" || e.type.startsWith("SHOOTOUT")).map((e) => ({ id: e.id, type: e.type, teamId: e.teamId, minute: e.minute, ownGoal: !!e.detail.ownGoal, athleteName: e.athleteName }))} />
-      )}
+      ) : null} />
       {hasShootout && (
         <section className="space-y-3 rounded-2xl border bg-card p-5">
           <h2 className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Disputa de pênaltis</h2>
@@ -110,6 +116,7 @@ async function MatchPage({ params }: { params: Promise<{ id: string }> }) {
         </section>
       )}
       <SponsorSlot placement="MATCH" />
+      <MatchTabs comments={<MatchComments matchId={m.id} loggedIn={!!viewer} canModerate={!!viewer && can(viewer.role, "match.operate")} />} summary={<>
       {(hs || as) && (
         <section className="space-y-3 rounded-2xl border bg-card p-5">
           <h2 className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Estatísticas</h2>
@@ -138,6 +145,7 @@ async function MatchPage({ params }: { params: Promise<{ id: string }> }) {
           </ul>
         </section>
       )}
+      </>} />
     </div>
   );
 }

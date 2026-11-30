@@ -46,6 +46,7 @@ async function Console({ params }: { params: Promise<{ id: string }> }) {
         timeoutsPerHalf={m.timeoutsPerHalf}
         knockout={m.phaseType === "KNOCKOUT"}
         pitchEnabled={m.pitchEnabled}
+        youtubeUrl={m.youtubeUrl}
         home={{ id: m.homeId, name: m.homeName, score: m.homeScore }}
         away={{ id: m.awayId, name: m.awayName, score: m.awayScore }}
         roster={roster}
