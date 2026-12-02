@@ -272,7 +272,7 @@ export function MatchConsole(props: ConsoleProps) {
       )}
 
       {status !== "SCHEDULED" && (
-        <StatsPanel key={props.version} props={props} pending={false} disabled={status === "CONFIRMED"}
+        <StatsPanel key={props.version} props={props} pending={false} disabled={false}
           onSave={(s) => void outbox.push({ kind: "stats", clientOpId: newOpId(), at: stamp(), ...s })} />
       )}
 

@@ -69,7 +69,8 @@ export async function applyOp(actor: Actor, matchId: string, op: MatchOp): Promi
         .onConflictDoNothing()
         .returning({ id: matchSyncOps.clientOpId });
       if (reserved.length === 0) return { clientOpId: op.clientOpId, outcome: "duplicate" as const, message: "Já sincronizado." };
-      if (m.status === "CONFIRMED") reject("Súmula já confirmada.");
+      // Jogo finalizado: só as estatísticas podem ser corrigidas (placar e lances, reabrindo a súmula).
+      if (m.status === "CONFIRMED" && op.kind !== "stats") reject("Súmula já confirmada.");
       const serverNow = Date.now();
       let message = "";
 

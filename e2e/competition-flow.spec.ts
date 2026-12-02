@@ -283,6 +283,16 @@ test.describe("cadastro de competição e agenda", () => {
     await expect(pub.getByText("1 - 0")).toBeVisible();
     await expect(pub.getByText("Finalizações")).toBeVisible();
 
+    // Jogo finalizado: estatísticas ainda podem ser corrigidas
+    await page.getByRole("button", { name: `Aumentar Escanteios ${away}` }).click();
+    await page.getByRole("button", { name: `Aumentar Escanteios ${away}` }).click();
+    await page.getByRole("button", { name: "Salvar estatísticas" }).click();
+    await ok(/Estatísticas salvas|sincronizados/);
+    await expect(async () => {
+      await pub.reload();
+      await expect(pub.getByRole("img", { name: /^Escanteios: \d+ a 3$/ })).toBeVisible({ timeout: 2000 });
+    }).toPass({ timeout: 30_000 });
+
     // ===== Fase 6 — resultado confirmado alimenta classificação e artilharia =====
     await pub.goto("/campeonatos");
     await pub.getByRole("link", { name: new RegExp(compName) }).click();
