@@ -84,6 +84,7 @@ export async function confirmMatch(input: { matchId: string; reopen?: boolean })
 const editEventSchema = z.object({
   matchId: z.uuid(),
   eventId: z.uuid(),
+  teamId: z.uuid().optional(),
   athleteId: z.uuid().nullable(),
   minute: z.number().int().min(0).max(200),
   ownGoal: z.boolean().optional(),
@@ -100,15 +101,16 @@ export async function editMatchEvent(input: z.input<typeof editEventSchema>): Pr
   const res = await getDb().transaction(async (tx) => {
     const [m] = await tx.select().from(matches).where(and(eq(matches.id, d.matchId), eq(matches.organizationId, org))).for("update");
     if (!m) return fail("Jogo não encontrado.");
-    if (m.status === "CONFIRMED") return fail("Súmula já confirmada: reabra o jogo para corrigir.");
     const [e] = await tx.select().from(matchEvents).where(and(eq(matchEvents.id, d.eventId), eq(matchEvents.matchId, m.id)));
     if (!e) return fail("Lance não encontrado.");
+    const teamId = d.teamId ?? e.teamId;
+    if (teamId !== m.homeTeamId && teamId !== m.awayTeamId) return fail("Equipe não pertence ao jogo.");
     if (d.athleteId) {
-      const [r] = await tx.select({ id: rosterEntries.id }).from(rosterEntries).where(and(eq(rosterEntries.competitionId, m.competitionId), eq(rosterEntries.athleteId, d.athleteId)));
-      if (!r) return fail("Jogador fora do elenco desta competição.");
+      const [r] = await tx.select({ id: rosterEntries.id }).from(rosterEntries).where(and(eq(rosterEntries.competitionId, m.competitionId), eq(rosterEntries.teamId, teamId), eq(rosterEntries.athleteId, d.athleteId)));
+      if (!r) return fail("Jogador fora do elenco desta equipe na competição.");
     }
     const detail = { ...e.detail, ...(e.type === "GOAL" ? { ownGoal: d.ownGoal ?? e.detail.ownGoal, penalty: d.penalty ?? e.detail.penalty } : {}) };
-    await tx.update(matchEvents).set({ athleteId: d.athleteId, minute: d.minute, detail }).where(eq(matchEvents.id, e.id));
+    await tx.update(matchEvents).set({ teamId, athleteId: d.athleteId, minute: d.minute, detail }).where(eq(matchEvents.id, e.id));
     if (e.type === "GOAL") await recomputeScore(tx, m);
     await tx.update(matches).set({ version: m.version + 1 }).where(eq(matches.id, m.id));
     await recordAudit(tx, { organizationId: org, actorUserId: actor.id, action: "match.event_edited", entityType: "match", entityId: m.id, before: { athleteId: e.athleteId, minute: e.minute, detail: e.detail }, after: d });
@@ -116,6 +118,7 @@ export async function editMatchEvent(input: z.input<typeof editEventSchema>): Pr
   });
   revalidatePath(`/admin/jogos/${d.matchId}`);
   revalidatePath(`/jogos/${d.matchId}`);
+  revalidatePath("/campeonatos", "layout");
   return res;
 }
 

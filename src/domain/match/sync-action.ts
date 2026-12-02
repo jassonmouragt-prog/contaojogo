@@ -24,6 +24,8 @@ export async function syncMatchOps(input: z.infer<typeof batchSchema>): Promise<
     void publishMatchUpdate(p.data.matchId, Date.now());
     revalidatePath(`/admin/jogos/${p.data.matchId}`);
     revalidatePath(`/jogos/${p.data.matchId}`);
+    // Correções mexem em placar, tabela e artilharia.
+    revalidatePath("/campeonatos", "layout");
     revalidatePath("/");
   }
   return { results };

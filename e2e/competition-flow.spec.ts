@@ -283,9 +283,32 @@ test.describe("cadastro de competição e agenda", () => {
     await expect(pub.getByText("1 - 0")).toBeVisible();
     await expect(pub.getByText("Finalizações")).toBeVisible();
 
+    // Jogo finalizado: correção completa da súmula (cartão novo com jogador, autor do gol)
+    await page.getByRole("button", { name: "+ AMARELO" }).click();
+    await page.getByRole("button", { name: away, exact: true }).first().click();
+    await page.getByLabel("Atleta").selectOption({ label: "Ryan" });
+    await page.getByLabel("Minuto").first().fill("40");
+    await page.getByRole("button", { name: "Registrar" }).click();
+    await ok(/Evento registrado|sincronizados/);
+    await expect(page.locator("li", { hasText: "Amarelo • Ryan" }).first()).toBeVisible({ timeout: 20_000 });
+    const g = page.locator("li", { hasText: "Gol • Pedro Lima" }).first();
+    await g.getByRole("button", { name: "Editar" }).click();
+    await g.getByRole("button", { name: away, exact: true }).click();
+    await g.getByLabel("Jogador").selectOption({ label: "Ryan" });
+    await g.getByRole("button", { name: "Salvar correção" }).click();
+    await expect(page.getByText("Lance corrigido.").first()).toBeVisible();
+    await expect(async () => {
+      await pub.reload();
+      await expect(pub.getByText("0 - 1")).toBeVisible({ timeout: 2000 });
+    }).toPass({ timeout: 30_000 });
+    await expect(pub.getByText("Ryan 19'")).toBeVisible();
+    await expect(pub.getByText("🟨 Cartão • Ryan")).toBeVisible();
+
     // Jogo finalizado: estatísticas ainda podem ser corrigidas
     await page.getByRole("button", { name: `Aumentar Escanteios ${away}` }).click();
     await page.getByRole("button", { name: `Aumentar Escanteios ${away}` }).click();
+    await page.getByRole("button", { name: `Aumentar Chutes no gol ${away}` }).click();
+    await page.getByRole("button", { name: `Aumentar Finalizações ${away}` }).click();
     await page.getByRole("button", { name: "Salvar estatísticas" }).click();
     await ok(/Estatísticas salvas|sincronizados/);
     await expect(async () => {
@@ -298,16 +321,16 @@ test.describe("cadastro de competição e agenda", () => {
     await pub.getByRole("link", { name: new RegExp(compName) }).click();
     await pub.getByRole("link", { name: "Classificação" }).click();
     const leader = pub.locator("tbody tr").first();
-    await expect(leader).toContainText(home);
+    await expect(leader).toContainText(away); // a correção pós-jogo virou o resultado
     await expect(leader).toContainText("3");
     await pub.getByRole("link", { name: "Artilharia" }).click();
-    await expect(pub.locator("tbody tr").first()).toContainText("Pedro Lima");
+    await expect(pub.locator("tbody tr").first()).toContainText("Ryan");
 
     // Artilharia também na página da equipe e no admin
-    await pub.locator("tbody tr").first().getByRole("link", { name: home }).click();
+    await pub.locator("tbody tr").first().getByRole("link", { name: away }).click();
     await expect(pub.getByRole("heading", { name: "Artilheiros" })).toBeVisible();
-    await expect(pub.locator("ol li").first()).toContainText("Pedro Lima");
+    await expect(pub.locator("ol li").first()).toContainText("Ryan");
     await page.goto(`${compUrl}?aba=artilharia`);
-    await expect(page.locator("tbody tr").first()).toContainText("Pedro Lima");
+    await expect(page.locator("tbody tr").first()).toContainText("Ryan");
   });
 });

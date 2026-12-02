@@ -64,6 +64,7 @@ export function MatchConsole(props: ConsoleProps) {
   const futsal = props.modality === "FUTSAL";
   const [kicker, setKicker] = useState<Record<string, string>>({});
   const [editing, setEditing] = useState<string | null>(null);
+  const [editTeam, setEditTeam] = useState<string | null>(null);
   const [pitchOn, setPitchOn] = useState(props.pitchEnabled);
 
   // ===== Estado otimista: servidor + fila local ainda não sincronizada =====
@@ -91,7 +92,8 @@ export function MatchConsole(props: ConsoleProps) {
   const live = status === "LIVE";
   const now = useNow(live);
   const snap = snapshot(clockState, now, { periodMinutes: props.periodMinutes, futsal });
-  const editable = status === "LIVE" || status === "FINISHED";
+  // Lances podem ser lançados/corrigidos ao vivo e também depois do jogo (inclusive já confirmado).
+  const editable = status === "LIVE" || status === "FINISHED" || status === "CONFIRMED";
   const queuedCount = outbox.queued.length;
 
   function run(fn: () => Promise<ActionResult>) {
@@ -169,6 +171,11 @@ export function MatchConsole(props: ConsoleProps) {
         )}
       </div>
 
+      {status === "CONFIRMED" && (
+        <p className="rounded-xl border border-brand-blue/40 bg-brand-blue/10 px-4 py-2 text-sm">
+          <b>Correção pós-jogo:</b> adicione, edite ou anule gols, cartões e substituições. O placar e a tabela se atualizam sozinhos.
+        </p>
+      )}
       {editable && (
         <div className="grid grid-cols-2 gap-2">
           <button onClick={() => setSheet("GOAL")} className="h-14 rounded-xl bg-brand-green text-base font-extrabold text-primary-foreground">+ GOL</button>
@@ -286,9 +293,9 @@ export function MatchConsole(props: ConsoleProps) {
                 <span className="min-w-0 flex-1">{EVENT_LABEL[e.type]}{e.ownGoal ? " (contra)" : ""}{e.penalty ? " (pênalti)" : ""}{e.athleteName ? ` • ${e.athleteName}` : ""}</span>
                 <span className="text-xs text-muted-foreground">{teamName(e.teamId)}</span>
                 {e.pending && <span className="rounded bg-brand-amber/20 px-1.5 text-[10px] font-bold text-brand-amber">PENDENTE</span>}
-                {!e.voided && !e.pending && status !== "CONFIRMED" && (
+                {!e.voided && !e.pending && (
                   <span className="flex gap-1">
-                    <button type="button" onClick={() => setEditing(editing === e.id ? null : e.id)} className="rounded border px-2 py-0.5 text-[11px] font-semibold">{editing === e.id ? "Fechar" : "Editar"}</button>
+                    <button type="button" onClick={() => { setEditing(editing === e.id ? null : e.id); setEditTeam(null); }} className="rounded border px-2 py-0.5 text-[11px] font-semibold">{editing === e.id ? "Fechar" : "Editar"}</button>
                     <button type="button" onClick={() => void outbox.push({ kind: "void", clientOpId: newOpId(), at: stamp(), targetClientOpId: e.clientEventId })} className="rounded border border-destructive/50 px-2 py-0.5 text-[11px] font-semibold text-destructive">Anular</button>
                   </span>
                 )}
@@ -296,13 +303,19 @@ export function MatchConsole(props: ConsoleProps) {
                   <form className="grid basis-full grid-cols-[1fr_5rem] gap-2 rounded-lg border bg-background p-2" onSubmit={(ev) => {
                     ev.preventDefault();
                     const fd = new FormData(ev.currentTarget);
-                    run(() => editMatchEvent({ matchId: props.matchId, eventId: e.id, athleteId: (fd.get("athleteId") as string) || null, minute: Number(fd.get("minute")), ownGoal: fd.get("ownGoal") === "on", penalty: fd.get("penalty") === "on" }));
-                    setEditing(null);
+                    run(() => editMatchEvent({ matchId: props.matchId, eventId: e.id, teamId: editTeam ?? e.teamId, athleteId: (fd.get("athleteId") as string) || null, minute: Number(fd.get("minute")), ownGoal: fd.get("ownGoal") === "on", penalty: fd.get("penalty") === "on" }));
+                    setEditing(null); setEditTeam(null);
                   }}>
+                    <div className="col-span-2 grid grid-cols-2 gap-1" role="group" aria-label="Equipe do lance">
+                      {[props.home, props.away].map((t) => (
+                        <button key={t.id} type="button" aria-pressed={(editTeam ?? e.teamId) === t.id} onClick={() => setEditTeam(t.id)}
+                          className={cn("h-9 truncate rounded border text-xs font-bold", (editTeam ?? e.teamId) === t.id ? "border-brand-amber bg-brand-amber text-black" : "text-muted-foreground")}>{t.name}</button>
+                      ))}
+                    </div>
                     <label className="text-[11px] font-semibold text-muted-foreground">Jogador
-                      <select name="athleteId" defaultValue={e.athleteId ?? ""} className="mt-1 h-10 w-full rounded border bg-card px-2 text-sm">
+                      <select name="athleteId" key={editTeam ?? e.teamId} defaultValue={(editTeam ?? e.teamId) === e.teamId ? e.athleteId ?? "" : ""} className="mt-1 h-10 w-full rounded border bg-card px-2 text-sm">
                         <option value="">Não identificado</option>
-                        {props.roster.filter((r) => r.teamId === e.teamId).map((r) => <option key={r.athleteId} value={r.athleteId}>{r.shirtNumber != null ? `${r.shirtNumber} • ` : ""}{r.nickname ?? r.name}</option>)}
+                        {props.roster.filter((r) => r.teamId === (editTeam ?? e.teamId)).map((r) => <option key={r.athleteId} value={r.athleteId}>{r.shirtNumber != null ? `${r.shirtNumber} • ` : ""}{r.nickname ?? r.name}</option>)}
                       </select>
                     </label>
                     <label className="text-[11px] font-semibold text-muted-foreground">Minuto

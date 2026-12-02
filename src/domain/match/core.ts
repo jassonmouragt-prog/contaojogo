@@ -69,8 +69,8 @@ export async function applyOp(actor: Actor, matchId: string, op: MatchOp): Promi
         .onConflictDoNothing()
         .returning({ id: matchSyncOps.clientOpId });
       if (reserved.length === 0) return { clientOpId: op.clientOpId, outcome: "duplicate" as const, message: "Já sincronizado." };
-      // Jogo finalizado: só as estatísticas podem ser corrigidas (placar e lances, reabrindo a súmula).
-      if (m.status === "CONFIRMED" && op.kind !== "stats") reject("Súmula já confirmada.");
+      // Jogo finalizado: dá para corrigir estatísticas e lances (gols, cartões…); o cronômetro não mexe mais.
+      if (m.status === "CONFIRMED" && op.kind !== "stats" && op.kind !== "event" && op.kind !== "void") reject("Súmula já confirmada.");
       const serverNow = Date.now();
       let message = "";
 
@@ -96,7 +96,7 @@ export async function applyOp(actor: Actor, matchId: string, op: MatchOp): Promi
           break;
         }
         case "event": {
-          if (m.status !== "LIVE" && m.status !== "FINISHED") reject("Eventos só com o jogo iniciado.");
+          if (m.status !== "LIVE" && m.status !== "FINISHED" && m.status !== "CONFIRMED") reject("Eventos só com o jogo iniciado.");
           if (op.teamId !== m.homeTeamId && op.teamId !== m.awayTeamId) reject("Equipe não pertence ao jogo.");
           for (const athleteId of [op.athleteId, op.assistAthleteId, op.playerOutId].filter((x): x is string => !!x)) {
             const [r] = await tx.select({ id: rosterEntries.id }).from(rosterEntries)
