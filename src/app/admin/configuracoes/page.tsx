@@ -16,7 +16,7 @@ async function Settings() {
   if (!org) return <p className="text-sm text-muted-foreground">Conta sem organização vinculada.</p>;
   return (
     <div className="grid gap-4">
-      <OrganizationForm name={org.name} />
+      <OrganizationForm name={org.name} instagramUrl={org.instagramUrl} />
       <section className="max-w-md space-y-2 rounded-xl border bg-card p-4">
         <h2 className="text-sm font-bold">Exportar dados</h2>
         <p className="text-xs text-muted-foreground">Baixe todos os dados da organização em JSON (competições, jogos, súmulas, equipes, patrocínio, conteúdo, chamados e auditoria). Senhas e sessões não são incluídas.</p>

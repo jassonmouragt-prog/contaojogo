@@ -1,3 +1,6 @@
+import { eq } from "drizzle-orm";
+import { FloatingInstagram } from "@/components/brand/mobile-tab-bar";
+import { DEFAULT_ORG_SLUG } from "@/lib/auth/server";
 import Link from "next/link";
 import { Suspense } from "react";
 import { SponsorSlot } from "@/components/engagement/sponsor-slot";
@@ -5,7 +8,7 @@ import { HeroCarousel, type HeroSlide } from "@/components/public/hero-carousel"
 import { MatchCenter } from "@/components/public/match-center";
 import { TeamCrest } from "@/components/brand/team-crest";
 import { getDb } from "@/db";
-import { sponsors } from "@/db/schema";
+import { organizations, sponsors } from "@/db/schema";
 import { listCompetitions, listLiveMatches, listMatchesBetween } from "@/domain/competitions/queries";
 import { activeHeroSlides, listPolls, publishedNews } from "@/domain/engagement/queries";
 import { toMatchRow } from "@/domain/labels";
@@ -164,11 +167,19 @@ async function RightRail() {
 
 const box = (h: string) => <div className={`${h} animate-pulse rounded-xl border bg-card`} aria-hidden />;
 
+/** Botão do Instagram (link configurado em Admin → Configurações). */
+async function InstagramButton() {
+  await requestNow();
+  const [org] = await getDb().select({ url: organizations.instagramUrl }).from(organizations).where(eq(organizations.slug, DEFAULT_ORG_SLUG)).limit(1);
+  return org?.url ? <FloatingInstagram href={org.url} /> : null;
+}
+
 export default function HomePage() {
   return (
     <div className="mx-auto max-w-7xl space-y-5 px-3 py-4 sm:px-4 sm:py-6">
       <Suspense fallback={box("h-[240px] sm:h-[330px] lg:h-[380px] rounded-2xl")}><Hero /></Suspense>
 
+      <Suspense fallback={null}><InstagramButton /></Suspense>
       <Suspense fallback={null}><CompetitionsStrip /></Suspense>
 
       <div className="grid gap-5 lg:grid-cols-[230px_minmax(0,1fr)] xl:grid-cols-[230px_minmax(0,1fr)_300px]">

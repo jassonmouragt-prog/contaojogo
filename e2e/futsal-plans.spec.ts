@@ -257,4 +257,17 @@ test.describe("futsal, pênaltis e planos", () => {
     await page.getByRole("button", { name: "Confirmar exclusão" }).click();
     await expect(page.locator("li", { hasText: `Banner ${tag}` })).toHaveCount(0);
   });
+
+  test("botão do Instagram configurável no painel", async ({ page }) => {
+    await page.goto("/entrar?next=/admin/configuracoes");
+    await page.getByLabel("E-mail").fill(process.env.E2E_OWNER_EMAIL!);
+    await page.getByLabel("Senha").fill(process.env.E2E_OWNER_PASSWORD!);
+    await page.getByRole("button", { name: "Entrar" }).click();
+    await page.waitForURL((u) => u.pathname === "/admin/configuracoes");
+    await page.getByLabel("Instagram (botão na tela inicial)").fill("https://www.instagram.com/goldeplaca_fut.amador/");
+    await page.getByRole("button", { name: "Salvar" }).click();
+    await expect(page.getByText(/Configurações salvas|Nenhuma alteração/).first()).toBeVisible();
+    await page.goto("/");
+    await expect(page.getByRole("link", { name: "Seguir no Instagram" })).toHaveAttribute("href", "https://www.instagram.com/goldeplaca_fut.amador/");
+  });
 });
