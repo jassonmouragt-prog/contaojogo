@@ -304,6 +304,22 @@ test.describe("cadastro de competição e agenda", () => {
     await expect(pub.getByText("Ryan 19'")).toBeVisible();
     await expect(pub.getByText("🟨 Cartão • Ryan")).toBeVisible();
 
+    // Jogador digitado na hora, também na correção pós-jogo
+    await page.getByRole("button", { name: "+ VERMELHO" }).click();
+    await page.getByRole("button", { name: home, exact: true }).first().click();
+    await page.getByLabel("Atleta").selectOption({ label: "+ Novo jogador (digitar nome)" });
+    await page.getByLabel("Nome do novo jogador").fill(`Zé Novo ${tag}`);
+    await page.getByLabel("Número").last().fill("77");
+    await page.getByLabel("Minuto").first().fill("44");
+    await page.getByRole("button", { name: "Registrar" }).click();
+    await expect(page.locator("li", { hasText: `Vermelho • 77 • Zé Novo ${tag}` }).or(page.locator("li", { hasText: `Vermelho • Zé Novo ${tag}` })).first()).toBeVisible({ timeout: 20_000 });
+    const card = page.locator("li", { hasText: "Amarelo • Ryan" }).first();
+    await card.getByRole("button", { name: "Editar" }).click();
+    await card.getByLabel("Jogador").selectOption({ label: "+ Novo jogador (digitar nome)" });
+    await card.getByLabel("Nome do novo jogador").fill(`Tião ${tag}`);
+    await card.getByRole("button", { name: "Salvar correção" }).click();
+    await expect(page.locator("li", { hasText: `Amarelo • Tião ${tag}` }).first()).toBeVisible({ timeout: 20_000 });
+
     // Jogo finalizado: estatísticas ainda podem ser corrigidas
     await page.getByRole("button", { name: `Aumentar Escanteios ${away}` }).click();
     await page.getByRole("button", { name: `Aumentar Escanteios ${away}` }).click();
