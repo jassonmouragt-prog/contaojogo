@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
-import { POSITION_NAME, POSITION_ORDER } from "@/domain/labels";
+import { POSITION_NAME, positionsFor, type PositionKey } from "@/domain/labels";
 import { quickAddPlayer } from "@/domain/match/roster-actions";
 import { cn } from "@/lib/utils";
 
@@ -13,7 +13,7 @@ type Team = { id: string; name: string };
  * Cadastro rápido de jogador na hora do jogo: nome, número e posição.
  * Fica salvo no time (vale para os próximos jogos também).
  */
-export function QuickPlayer({ matchId, home, away, counts }: { matchId: string; home: Team; away: Team; counts: Record<string, number> }) {
+export function QuickPlayer({ matchId, home, away, counts, futsal }: { matchId: string; home: Team; away: Team; counts: Record<string, number>; futsal?: boolean }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [team, setTeam] = useState(home.id);
@@ -30,7 +30,7 @@ export function QuickPlayer({ matchId, home, away, counts }: { matchId: string; 
       const r = await quickAddPlayer({
         matchId, teamId: team, name: String(fd.get("name") ?? ""),
         shirtNumber: shirt === "" ? null : Number(shirt),
-        position: (String(fd.get("position") || "") || null) as (typeof POSITION_ORDER)[number] | null,
+        position: (String(fd.get("position") || "") || null) as PositionKey | null,
       });
       if (!r?.ok) { toast.error(r?.message ?? "Erro ao cadastrar."); return; }
       toast.success(r.message);
@@ -66,7 +66,7 @@ export function QuickPlayer({ matchId, home, away, counts }: { matchId: string; 
           <label className="block text-xs font-semibold text-muted-foreground">Posição (opcional)
             <select name="position" className="mt-1 h-12 w-full rounded-lg border bg-background px-3 text-base">
               <option value="">—</option>
-              {POSITION_ORDER.map((p) => <option key={p} value={p}>{POSITION_NAME[p]}</option>)}
+              {positionsFor(futsal ? "FUTSAL" : "FIELD").map((p) => <option key={p} value={p}>{POSITION_NAME[p]}</option>)}
             </select>
           </label>
           <button disabled={pending} className="h-12 w-full rounded-xl bg-brand-green font-extrabold text-primary-foreground disabled:opacity-50">{pending ? "Salvando…" : "Cadastrar jogador"}</button>

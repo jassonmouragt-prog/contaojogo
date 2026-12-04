@@ -5,10 +5,10 @@ import { ActionForm } from "@/components/admin/action-form";
 import { SelectInput, SubmitButton, TextInput } from "@/components/admin/fields";
 import { ImageUpload } from "@/components/admin/image-upload";
 import { bulkAddAthletes, createVenue, saveAthlete, saveTeam, setAthleteActive } from "@/domain/teams/actions";
-import { POSITION_NAME, POSITION_ORDER } from "@/domain/labels";
+import { MODALITY_LABEL, POSITION_NAME, positionsFor } from "@/domain/labels";
 import { cn } from "@/lib/utils";
 
-type TeamValues = { id: string; name: string; shortName: string | null; city: string | null; crestUrl: string | null };
+type TeamValues = { id: string; name: string; shortName: string | null; city: string | null; crestUrl: string | null; modality: "FIELD" | "FUTSAL" };
 
 /** Equipe: escudo + nome + cidade. Na criação leva para a página da equipe (atletas). */
 export function TeamForm({ values }: { values?: TeamValues }) {
@@ -19,10 +19,12 @@ export function TeamForm({ values }: { values?: TeamValues }) {
         <>
           {values && <><input type="hidden" name="id" value={values.id} /><input type="hidden" name="keepCrest" value="1" /></>}
           <ImageUpload label="Escudo" name="crestUrl" purpose="CREST" compact initialUrl={values?.crestUrl} />
-          <div className="grid flex-1 gap-3 sm:grid-cols-[1fr_8rem_12rem]">
+          <div className="grid flex-1 gap-3 sm:grid-cols-[1fr_8rem_12rem_11rem]">
             <TextInput label="Nome da equipe" name="name" required defaultValue={values?.name} placeholder="Mulungu" autoFocus={!values} />
             <TextInput label="Sigla" name="shortName" maxLength={20} defaultValue={values?.shortName ?? ""} placeholder="MUL" />
             <TextInput label="Cidade" name="city" defaultValue={values?.city ?? ""} placeholder="Gaspar" />
+            <SelectInput label="Modalidade" name="modality" defaultValue={values?.modality ?? "FIELD"}
+              options={(["FIELD", "FUTSAL"] as const).map((v) => ({ value: v, label: MODALITY_LABEL[v] }))} />
             <div className="sm:col-span-2"><SubmitButton pending={pending}>{values ? "Salvar equipe" : "Criar equipe e adicionar atletas"}</SubmitButton></div>
           </div>
         </>
@@ -31,10 +33,12 @@ export function TeamForm({ values }: { values?: TeamValues }) {
   );
 }
 
-const positions = POSITION_ORDER.map((value) => ({ value, label: POSITION_NAME[value] }));
+type Modality = "FIELD" | "FUTSAL";
+const positionOptions = (m?: Modality) => positionsFor(m).map((value) => ({ value, label: POSITION_NAME[value] }));
 
 /** Adicionar atletas: um por vez (com foto) ou colando a lista inteira. */
-export function AddAthletes({ teamId }: { teamId: string }) {
+export function AddAthletes({ teamId, modality }: { teamId: string; modality?: Modality }) {
+  const positions = positionOptions(modality);
   const [mode, setMode] = useState<"one" | "list">("one");
   return (
     <div className="space-y-4">
@@ -78,7 +82,8 @@ export function AddAthletes({ teamId }: { teamId: string }) {
 type Athlete = { id: string; name: string; nickname: string | null; shirtNumber: number | null; position: keyof typeof POSITION_NAME | null; photoUrl: string | null; active: boolean; birthDate: string | null };
 
 /** Edição rápida do atleta (foto, nome, posição). */
-export function AthleteEditForm({ athlete, teamId, onDone }: { athlete: Athlete; teamId: string; onDone: () => void }) {
+export function AthleteEditForm({ athlete, teamId, modality, onDone }: { athlete: Athlete; teamId: string; modality?: Modality; onDone: () => void }) {
+  const positions = positionOptions(modality);
   return (
     <ActionForm action={saveAthlete} onSuccess={onDone} className="flex flex-col gap-4 sm:flex-row sm:items-start">
       {(pending) => (

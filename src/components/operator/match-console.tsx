@@ -219,7 +219,7 @@ export function MatchConsole(props: ConsoleProps) {
       )}
 
       {status !== "CONFIRMED" && (
-        <QuickPlayer matchId={props.matchId} home={props.home} away={props.away}
+        <QuickPlayer matchId={props.matchId} futsal={futsal} home={props.home} away={props.away}
           counts={{ [props.home.id]: props.roster.filter((r) => r.teamId === props.home.id).length, [props.away.id]: props.roster.filter((r) => r.teamId === props.away.id).length }} />
       )}
 

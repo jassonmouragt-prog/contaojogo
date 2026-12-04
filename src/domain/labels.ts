@@ -11,10 +11,15 @@ export const COMPETITION_STATUS_LABEL = {
   FINISHED: "Finalizado",
 } as const;
 export const PHASE_TYPE_LABEL = { LEAGUE: "Pontos corridos", GROUPS: "Grupos", KNOCKOUT: "Mata-mata" } as const;
-export const POSITION_LABEL = { GK: "GOL", LB: "LE", RB: "LD", DEF: "ZAG", MID: "MEI", FWD: "ATA" } as const;
-export const POSITION_NAME = { GK: "Goleiro", LB: "Lateral esquerdo", RB: "Lateral direito", DEF: "Zagueiro", MID: "Meio-campo", FWD: "Atacante" } as const;
-/** Ordem de exibição nos formulários. */
+export const POSITION_LABEL = { GK: "GOL", LB: "LE", RB: "LD", DEF: "ZAG", MID: "MEI", FWD: "ATA", FIXO: "FIX", ALA: "ALA", PIVO: "PIV" } as const;
+export const POSITION_NAME = { GK: "Goleiro", LB: "Lateral esquerdo", RB: "Lateral direito", DEF: "Zagueiro", MID: "Meio-campo", FWD: "Atacante", FIXO: "Fixo", ALA: "Ala", PIVO: "Pivô" } as const;
+export type PositionKey = keyof typeof POSITION_NAME;
+/** Ordem de exibição nos formulários (campo). */
 export const POSITION_ORDER = ["GK", "LB", "RB", "DEF", "MID", "FWD"] as const;
+export const FUTSAL_POSITION_ORDER = ["GK", "FIXO", "ALA", "PIVO"] as const;
+export function positionsFor(modality: "FIELD" | "FUTSAL" | null | undefined): readonly PositionKey[] {
+  return modality === "FUTSAL" ? FUTSAL_POSITION_ORDER : POSITION_ORDER;
+}
 export const MATCH_STATUS_LABEL = {
   SCHEDULED: "Agendado",
   LIVE: "Ao vivo",

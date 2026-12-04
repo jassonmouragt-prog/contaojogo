@@ -8,9 +8,9 @@ import { cn } from "@/lib/utils";
 
 type Athlete = { id: string; name: string; nickname: string | null; shirtNumber: number | null; position: keyof typeof POSITION_NAME | null; photoUrl: string | null; active: boolean; birthDate: string | null };
 
-export function AthleteCard({ athlete, teamId, goals, pending }: { athlete: Athlete; teamId: string; goals: number; pending: number }) {
+export function AthleteCard({ athlete, teamId, modality, goals, pending }: { athlete: Athlete; teamId: string; modality?: "FIELD" | "FUTSAL"; goals: number; pending: number }) {
   const [editing, setEditing] = useState(false);
-  if (editing) return <li className="rounded-2xl border border-brand-amber/40 bg-card p-4 sm:col-span-2 xl:col-span-3"><AthleteEditForm athlete={athlete} teamId={teamId} onDone={() => setEditing(false)} /></li>;
+  if (editing) return <li className="rounded-2xl border border-brand-amber/40 bg-card p-4 sm:col-span-2 xl:col-span-3"><AthleteEditForm athlete={athlete} teamId={teamId} modality={modality} onDone={() => setEditing(false)} /></li>;
   return (
     <li className={cn("flex items-center gap-3 rounded-2xl border bg-card p-3", !athlete.active && "opacity-50")}>
       <span className="relative shrink-0">

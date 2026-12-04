@@ -112,7 +112,7 @@ test.describe("futsal, pênaltis e planos", () => {
     await page.getByRole("button", { name: away, exact: true }).first().click();
     await page.getByLabel("Nome do jogador").fill(`Pivô ${tag}`);
     await page.getByLabel("Número").fill("9");
-    await page.getByLabel("Posição (opcional)").selectOption({ label: "Atacante" });
+    await page.getByLabel("Posição (opcional)").selectOption({ label: "Pivô" });
     await page.getByRole("button", { name: "Cadastrar jogador", exact: true }).click();
     await ok(`Pivô ${tag} cadastrado no time.`);
     await page.getByRole("button", { name: "+ AMARELO" }).click();
@@ -269,5 +269,20 @@ test.describe("futsal, pênaltis e planos", () => {
     await expect(page.getByText(/Configurações salvas|Nenhuma alteração/).first()).toBeVisible();
     await page.goto("/");
     await expect(page.getByRole("link", { name: "Seguir no Instagram" })).toHaveAttribute("href", "https://www.instagram.com/goldeplaca_fut.amador/");
+  });
+
+  test("time de futsal mostra posições de futsal", async ({ page }) => {
+    await page.goto("/entrar?next=/admin/equipes");
+    await page.getByLabel("E-mail").fill(process.env.E2E_OWNER_EMAIL!);
+    await page.getByLabel("Senha").fill(process.env.E2E_OWNER_PASSWORD!);
+    await page.getByRole("button", { name: "Entrar" }).click();
+    await page.waitForURL((u) => u.pathname === "/admin/equipes");
+    await page.getByRole("button", { name: "Nova equipe" }).click();
+    await page.getByLabel("Nome da equipe").fill(`Futsal E2E ${Date.now()}`);
+    await page.getByLabel("Modalidade").selectOption("FUTSAL");
+    await page.getByRole("button", { name: "Criar equipe e adicionar atletas" }).click();
+    await page.waitForURL(/\/admin\/equipes\/[0-9a-f-]{36}/);
+    await expect(page.getByLabel("Posição").first().locator("option")).toHaveText(["—", "Goleiro", "Fixo", "Ala", "Pivô"]);
+    await expect(page.getByLabel("Modalidade").first()).toHaveValue("FUTSAL");
   });
 });

@@ -35,7 +35,7 @@ export const COMPETITION_STATUSES = ["DRAFT", "REGISTRATION", "ONGOING", "FINISH
 export const competitionStatusEnum = pgEnum("competition_status", COMPETITION_STATUSES);
 export const PHASE_TYPES = ["LEAGUE", "GROUPS", "KNOCKOUT"] as const;
 export const phaseTypeEnum = pgEnum("phase_type", PHASE_TYPES);
-export const POSITIONS = ["GK", "DEF", "MID", "FWD", "LB", "RB"] as const;
+export const POSITIONS = ["GK", "DEF", "MID", "FWD", "LB", "RB", "FIXO", "ALA", "PIVO"] as const;
 export const positionEnum = pgEnum("position", POSITIONS);
 export const MATCH_STATUSES = ["SCHEDULED", "LIVE", "FINISHED", "CONFIRMED", "POSTPONED", "CANCELLED"] as const;
 export const matchStatusEnum = pgEnum("match_status", MATCH_STATUSES);
@@ -64,6 +64,8 @@ export const teams = pgTable(
     slug: text("slug").notNull(),
     city: text("city"),
     crestUrl: text("crest_url"),
+    /** Define as posições oferecidas no cadastro dos atletas. */
+    modality: modalityEnum("modality").notNull().default("FIELD"),
     active: boolean("active").notNull().default(true),
     ...timestamps,
   },

@@ -26,6 +26,7 @@ const teamSchema = z.object({
   city: z.string().max(80).optional(),
   crestUrl: z.string().max(300).optional(),
   keepCrest: z.string().optional(),
+  modality: z.enum(["FIELD", "FUTSAL"]).optional(),
 });
 
 export async function saveTeam(_p: ActionResult, fd: FormData): Promise<ActionResult> {
@@ -37,7 +38,7 @@ export async function saveTeam(_p: ActionResult, fd: FormData): Promise<ActionRe
   const crest = imageRefOrNull(crestUrl);
   if (crest === false) return fail("Escudo inválido.");
   const values = {
-    ...data, shortName: data.shortName ?? null, city: data.city ?? null, slug: slugify(data.name),
+    ...data, modality: data.modality ?? "FIELD", shortName: data.shortName ?? null, city: data.city ?? null, slug: slugify(data.name),
     // Na edição, sem nova imagem o escudo atual é mantido.
     ...(crest || !id || !keepCrest ? { crestUrl: crest } : {}),
   };

@@ -22,11 +22,11 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
       <PageHeader back={{ href: "/admin/equipes", label: "Equipes" }} title={team.name} description={`${active.length} atleta(s) ativo(s)${team.city ? ` • ${team.city}` : ""}`} />
       <div className="grid gap-4">
         <Panel title="Dados da equipe"><TeamForm key={team.updatedAt.toISOString()} values={team} /></Panel>
-        <Panel title="Adicionar atletas"><AddAthletes teamId={team.id} /></Panel>
+        <Panel title="Adicionar atletas"><AddAthletes teamId={team.id} modality={team.modality} /></Panel>
         <Panel title={`Elenco (${squad.length})`}>
           {squad.length === 0 ? <EmptyState title="Nenhum atleta ainda" text="Adicione um por vez com foto, ou cole a lista inteira acima." /> : (
             <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-              {squad.map((a) => <AthleteCard key={`${a.id}-${a.updatedAt.toISOString()}`} athlete={a} teamId={team.id} goals={stats.get(a.id)?.goals ?? 0} pending={stats.get(a.id)?.pending ?? 0} />)}
+              {squad.map((a) => <AthleteCard key={`${a.id}-${a.updatedAt.toISOString()}`} athlete={a} teamId={team.id} modality={team.modality} goals={stats.get(a.id)?.goals ?? 0} pending={stats.get(a.id)?.pending ?? 0} />)}
             </ul>
           )}
         </Panel>
